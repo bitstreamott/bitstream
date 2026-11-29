@@ -1,10 +1,102 @@
+<p align="center"><img src=".github/assets/banner.png" alt="Bitstream: IPTV and streaming panel" width="100%"></p>
+
 # Bitstream
 
 **English** | [Português](README.pt-BR.md) | [Español](README.es.md)
 
+> [!WARNING]
+> **Beta, in active development.** Bitstream works end to end on our test servers, but it is not 1.0 yet.
+> Expect changes between releases and read the [CHANGELOG](CHANGELOG.md) before you upgrade. Test it before you move real clients to it.
+
 Bitstream is a panel to run IPTV and streaming: live channels, movies, series,
 radio, lines, resellers and streaming servers (nodes). Players connect
 through an Xtream compatible API.
+
+<p align="center"><img src=".github/assets/dashboard.jpg" alt="Bitstream dashboard with sample data" width="100%"></p>
+<p align="center"><sub>The dashboard, with sample data.</sub></p>
+
+## Why Bitstream
+
+Most IPTV panels today descend from Xtream Codes, which was shut down in 2019. XUI.one and similar panels
+keep its design: PHP and MySQL in the request path, nginx in front of everything, and code that is closed
+or hard to audit. That design shows its age:
+
+- **Security.** Closed PHP code on every server is hard to review, and fixes depend on one vendor.
+- **Old stack.** It was built for the hardware and players of the 2010s, not for 10 to 25 Gbps nodes.
+- **Hard to run.** Logs, limits and failures are spread across many moving parts.
+
+Bitstream is a clean-room rewrite with the same scope. It keeps the Xtream compatible client API, so the
+players your clients already use keep working, and changes what is underneath:
+
+| | Xtream Codes era panels (XUI.one and forks) | Bitstream |
+|---|---|---|
+| Code | Closed or hard to audit | Panel, installer, docs and API contracts are open (AGPL-3.0) |
+| Backend | PHP + MySQL | Go, PostgreSQL and Redis |
+| Video delivery | nginx and PHP per request | One Go process per server, zero-copy `sendfile` for files |
+| Channels | old ffmpeg only | ffmpeg 4.4 to 8.x |
+| Services | One shared stack per server | One system user per service, no root at run time |
+| Panel | Server-rendered PHP pages | Fast single page app |
+| Price | Paid, but have crack with backdoors | Free, no limits on lines, channels or servers |
+
+## Measured performance
+
+Numbers from our own tests. The tools and the method are in the repositories, so you can run them on your
+servers.
+
+**Live channel start** (time to the first picture in VLC 3.0.21, median of 10 runs, real channel):
+
+| Case | Before tuning | Bitstream now |
+|---|---|---|
+| MPEG-TS | 1.72 s | **0.99 s** |
+| HLS, channel already running | 2.23 s | **0.91 s** |
+| HLS, channel starting cold | about 5.5 s | **1.27 s** |
+| On-demand channel (starts when the first viewer arrives) | | **3.06 s** |
+
+The panel answers the play request in about 1 ms and the server sends the first byte in about 90 ms.
+Every viewer starts on a keyframe, from a short buffer kept in memory.
+
+**One server, 2 CPU cores, loopback test** (connections and CPU, not the network card):
+
+| Viewers | 10,000 | 25,000 | 50,000 |
+|---|---|---|---|
+| Live TS at 234 kb/s | 2.95 Gb/s | 7.20 Gb/s | 14.5 Gb/s |
+| Movies at 320 kb/s | 3.20 Gb/s | 8.08 Gb/s | 16.2 Gb/s |
+| Viewers dropped or behind | 0 | 0 | 0 |
+| Memory per viewer | 40 KB | 40 KB | 40 KB |
+
+**CPU against nginx**, 1,000 viewers of movies at 5 Mb/s over HTTP: Bitstream uses **15 % of one core per Gb/s**,
+the same as nginx, with 0 reconnects. Live channels went from 62 % to **32 %** of one core per Gb/s after
+batching writes. The panel proxy (`bs-edge`) runs in **14 to 19 MB** of memory.
+
+> A side by side run against an Xtream Codes era panel on the same server is planned. Until then, the table
+> above compares designs, and the numbers are ours.
+
+## What works today
+
+- Live channels with ffmpeg copy or low latency on demand (LLOD), backup sources with automatic return to the main one, and on-demand start and stop.
+- Delivery as MPEG-TS, HLS and adaptive HLS, built in Go, with fast start on a keyframe.
+- Movies, series and episodes, radio, and 24/7 channels made from your own movies and episodes.
+- Xtream compatible client API: `player_api.php`, `get.php` (m3u and m3u_plus) and `xmltv.php`.
+- Lines with connection limits, trials, plans, bouquets, adult content control and a live kick.
+- Resellers and sub-resellers with credits, plans and their own phone friendly panel.
+- Live connections, connection history and channel open times (average and p95).
+- Many servers: nodes, proxy nodes that hide the nodes, a server tree, and one click install over SSH.
+- Panel proxy (`bs-edge`) behind Cloudflare, so nobody finds the panel's real IP.
+- M3U import with several sources per channel, EPG import and mapping, and TMDB data.
+- Tools: mass edit and mass delete, channel order, find and replace in sources.
+- Dashboard with service checks, CPU, memory and bandwidth per machine, and every process on each machine.
+- Security: 2FA, roles and permissions, audit log, API keys and signed play tokens.
+- Backups, plugins, an AI assistant for logs, and a setup wizard.
+
+## Roadmap
+
+- Importer for other panels
+- A side by side benchmark against an Xtream Codes era panel on the same server.
+- Catch-up and timeshift for every channel.
+- MAG and Enigma2 devices, and RTMP input.
+- Watch folders that add movies and series with TMDB data.
+- nginx with kernel TLS for very busy HTTPS movie servers.
+- More tests on fresh servers (second machine joins, full backup restore), then version 1.0.
 
 ## Install
 
