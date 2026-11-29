@@ -1,0 +1,42 @@
+[Unit]
+Description=Bitstream license server (platform only: free keys, revocation)
+Documentation=file:///opt/bitstream/README
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=bs-license
+Group=bs-license
+SupplementaryGroups=bitstream
+EnvironmentFile=/opt/bitstream/etc/license.env
+ExecStart=/opt/bitstream/bin/bs-license
+Restart=on-failure
+RestartSec=2s
+ReadWritePaths=/opt/bitstream/data/license
+# All services run as the same "bitstream" user, so file modes cannot keep
+# one service out of another's secrets (master.key, node secret, DB password,
+# license admin key). Hide them per unit; "-" skips paths absent on this role.
+InaccessiblePaths=-/opt/bitstream/data/control -/opt/bitstream/data/node -/opt/bitstream/etc/control.env -/opt/bitstream/etc/node.env -/opt/bitstream/etc/.install-secrets
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,37 @@
+[Unit]
+Description=Bitstream node tuning helper (applies an allowlisted sysctl profile)
+# Also runs at boot: re-applies what sysctl.d cannot (CPU governor).
+After=systemd-sysctl.service
+
+[Service]
+Type=oneshot
+# Root on purpose, and only this: bs-node itself never gets root. The helper
+# accepts a fixed list of keys and value ranges (core/internal/node/tune),
+# writes /proc/sys and the governor, saves /etc/sysctl.d/90-bitstream.conf
+# and writes result.json back for the panel.
+ExecStart=/opt/bitstream/bin/bs-node tune apply -dir /opt/bitstream/data/tune
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/etc/sysctl.d /opt/bitstream/data/tune
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+# Network sysctls are per namespace: no PrivateNetwork, or the values would
+# land in a private namespace and never reach the host.
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_NET_ADMIN CAP_DAC_OVERRIDE
+TimeoutStartSec=30s
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Bitstream node tuning requests (bs-node writes, root helper applies)
+
+[Path]
+# bs-node (unprivileged) drops request.json here when the panel asks to
+# apply the recommended kernel tuning; this starts the root helper.
+PathChanged=/opt/bitstream/data/tune/request.json
+Unit=bs-node-tune.service
+
+[Install]
+WantedBy=multi-user.target

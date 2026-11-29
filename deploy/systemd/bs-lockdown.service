@@ -1,0 +1,7 @@
+[Unit]
+Description=Bitstream panel lockdown: keep ufw in line with the panel allowlist
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/bitstream/bin/bs-lockdown sync

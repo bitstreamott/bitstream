@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "comment": "ffmpeg static builds for bs-node. install.sh puts each at /opt/bitstream/ffmpeg/<version>/bin/{ffmpeg,ffprobe}. sha256 pins a pinned build; sha256_url is the release checksum list (used for 'latest' builds, which change daily). layout 'source' means compiled at install time with deploy/ffmpeg/build-ffmpeg.sh, 'flat' means the binaries sit at the archive root (johnvansickle), 'bin' means <dir>/bin (BtbN).",
+  "default": ["8.1", "latest"],
+  "builds": [
+    {
+      "version": "4.4",
+      "layout": "source",
+      "source_version": "4.4.5",
+      "note": "The public static 4.4/4.4.1 builds segfault on MPEG-TS input, so 4.4 is compiled at install time by deploy/ffmpeg/build-ffmpeg.sh (copy-only, with openssl)."
+    },
+    {
+      "version": "5.1",
+      "layout": "bin",
+      "amd64": {
+        "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2025-01-31-12-58/ffmpeg-n5.1.6-16-g6e63e49496-linux64-gpl-5.1.tar.xz",
+        "sha256": "12b64add30b08f6fc4b0363655757db4858b697ddfe2860be82484a54743d264"
+      },
+      "arm64": {
+        "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2025-01-31-12-58/ffmpeg-n5.1.6-16-g6e63e49496-linuxarm64-gpl-5.1.tar.xz",
+        "sha256_url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2025-01-31-12-58/checksums.sha256"
+      }
+    },
+    {
+      "version": "6.1",
+      "layout": "bin",
+      "amd64": {
+        "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2025-08-31-13-00/ffmpeg-n6.1.3-linux64-gpl-6.1.tar.xz",
+        "sha256": "400f9ca9d8ea3f812660cf7a00b9bfed944175cd9d6bd0c9b6257cf99376a75c"
+      },
+      "arm64": {
+        "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2025-08-31-13-00/ffmpeg-n6.1.3-linuxarm64-gpl-6.1.tar.xz",
+        "sha256_url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2025-08-31-13-00/checksums.sha256"
+      }
+    },
+    {
+      "version": "7.1",
+      "layout": "bin",
+      "amd64": {
+        "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-07-31-14-10/ffmpeg-n7.1.5-12-g1fdbca85aa-linux64-gpl-7.1.tar.xz",
+        "sha256": "c1e6caf48923dd8e6bc5e54d51ba70c321175b8162ae9c414c392990e72f0e79"
+      },
+      "arm64": {
+        "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-07-31-14-10/ffmpeg-n7.1.5-12-g1fdbca85aa-linuxarm64-gpl-7.1.tar.xz",
+        "sha256_url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-07-31-14-10/checksums.sha256"
+      }
+    },
+    {
+      "version": "8.1",
+      "layout": "bin",
+      "amd64": {
+        "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz",
+        "sha256_url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/checksums.sha256"
+      },
+      "arm64": {
+        "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linuxarm64-gpl-8.1.tar.xz",
+        "sha256_url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/checksums.sha256"
+      }
+    },
+    {
+      "version": "latest",
+      "layout": "bin",
+      "amd64": {
+        "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz",
+        "sha256_url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/checksums.sha256"
+      },
+      "arm64": {
+        "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linuxarm64-gpl.tar.xz",
+        "sha256_url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/checksums.sha256"
+      }
+    }
+  ]
+}

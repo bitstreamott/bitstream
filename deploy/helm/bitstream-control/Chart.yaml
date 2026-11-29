@@ -1,0 +1,6 @@
+apiVersion: v2
+name: bitstream-control
+description: Bitstream control plane (bs-control) only. Nodes run on their own servers, never in Kubernetes.
+type: application
+version: 0.1.0
+appVersion: "1.0.0-dev"

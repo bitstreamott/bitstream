@@ -1,0 +1,50 @@
+[Unit]
+Description=Bitstream control plane (admin API, client API, node channel)
+Documentation=file:///opt/bitstream/README
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=bs-control
+Group=bs-control
+SupplementaryGroups=bitstream
+EnvironmentFile=/opt/bitstream/etc/control.env
+ExecStart=/opt/bitstream/bin/bs-control
+Restart=on-failure
+RestartSec=2s
+# One fd per viewer in proxy mode plus Postgres/Redis pools.
+LimitNOFILE=1048576
+# Bind 80/443 without root.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+ReadWritePaths=/opt/bitstream/data/control /opt/bitstream/logs -/opt/bitstream/data/join
+# All services run as the same "bitstream" user, so file modes cannot keep
+# one service out of another's secrets (master.key, node secret, DB password,
+# license admin key). Hide them per unit; "-" skips paths absent on this role.
+InaccessiblePaths=-/opt/bitstream/data/node -/opt/bitstream/data/license -/opt/bitstream/etc/node.env -/opt/bitstream/etc/license.env -/opt/bitstream/etc/.install-secrets
+# Go never needs writable+executable memory.
+MemoryDenyWriteExecute=yes
+# Hardening. The services only need the network and their own data dir.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+UMask=0027
+# MemoryMax: set with install.sh --memory-max (drop-in in bs-control.service.d/).
+
+[Install]
+WantedBy=multi-user.target
