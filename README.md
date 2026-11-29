@@ -33,10 +33,10 @@ players your clients already use keep working, and changes what is underneath:
 | Code | Closed or hard to audit | Panel, installer, docs and API contracts are open (AGPL-3.0) |
 | Backend | PHP + MySQL | Go, PostgreSQL and Redis |
 | Video delivery | nginx and PHP per request | One Go process per server, zero-copy `sendfile` for files |
-| Channels | old ffmpeg only | ffmpeg 4.4 to 8.x |
+| Channels | ffmpeg, with transcoding options | ffmpeg copy only (no re-encoding, low CPU), ffmpeg 4.4 to 8.x |
 | Services | One shared stack per server | One system user per service, no root at run time |
-| Panel | Server-rendered PHP pages | Fast single page app |
-| Price | Paid, but have crack with backdoors | Free, no limits on lines, channels or servers |
+| Panel | Server-rendered PHP pages | Fast single page app in English, Portuguese and Spanish |
+| Price | Paid licenses | Free, no limits on lines, channels or servers |
 
 ## Measured performance
 
@@ -87,10 +87,11 @@ batching writes. The panel proxy (`bs-edge`) runs in **14 to 19 MB** of memory.
 - Dashboard with service checks, CPU, memory and bandwidth per machine, and every process on each machine.
 - Security: 2FA, roles and permissions, audit log, API keys and signed play tokens.
 - Backups, plugins, an AI assistant for logs, and a setup wizard.
+- Panel in English, Portuguese (Brazil) and Spanish, light and dark.
 
 ## Roadmap
 
-- Importer for other panels
+- Import from XC_VM and XUI.one panels (lines, resellers, channels and movies).
 - A side by side benchmark against an Xtream Codes era panel on the same server.
 - Catch-up and timeshift for every channel.
 - MAG and Enigma2 devices, and RTMP input.

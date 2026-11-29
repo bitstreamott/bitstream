@@ -2,9 +2,100 @@
 
 [English](README.md) | **Português** | [Español](README.es.md)
 
+> [!WARNING]
+> **Beta, em desenvolvimento ativo.** O Bitstream funciona de ponta a ponta nos nossos servidores de teste, mas ainda não chegou à versão 1.0.
+> Pode haver mudanças entre versões: leia o [CHANGELOG](CHANGELOG.md) antes de atualizar. Teste antes de levar clientes reais.
+
 Bitstream é um painel para gerenciar IPTV e streaming: canais ao vivo, filmes,
 séries, rádio, linhas, revendedores e servidores de streaming (nodes). Os
 players se conectam por uma API compatível com Xtream.
+
+<p align="center"><img src=".github/assets/dashboard.jpg" alt="Dashboard do Bitstream com dados de exemplo" width="100%"></p>
+<p align="center"><sub>O dashboard, com dados de exemplo.</sub></p>
+
+## Por que o Bitstream
+
+Quase todos os painéis de IPTV de hoje vêm do Xtream Codes, que foi derrubado em 2019. O XUI.one e painéis
+parecidos mantêm o mesmo desenho: PHP e MySQL em cada pedido, nginx na frente de tudo e código fechado ou
+difícil de auditar. Esse desenho mostra a idade:
+
+- **Segurança.** Código PHP fechado em cada servidor é difícil de revisar, e as correções dependem de um só fornecedor.
+- **Tecnologia antiga.** Foi feito para o hardware e os players dos anos 2010, não para servidores de 10 a 25 Gbps.
+- **Difícil de operar.** Logs, limites e falhas ficam espalhados em muitas partes.
+
+O Bitstream foi reescrito do zero, com o mesmo escopo. Ele mantém a API de clientes compatível com Xtream,
+então os players que seus clientes já usam continuam funcionando, e muda o que está por baixo:
+
+| | Painéis da era Xtream Codes (XUI.one e derivados) | Bitstream |
+|---|---|---|
+| Código | Fechado ou difícil de auditar | Painel, instalador, documentação e contratos da API abertos (AGPL-3.0) |
+| Backend | PHP + MySQL | Go, PostgreSQL e Redis |
+| Entrega de vídeo | nginx e PHP a cada pedido | Um processo Go por servidor, `sendfile` sem cópia para arquivos |
+| Canais | ffmpeg, com opções de transcodificação | ffmpeg só copiando (sem recodificar, pouca CPU), ffmpeg 4.4 a 8.x |
+| Serviços | Uma pilha compartilhada por servidor | Um usuário de sistema por serviço, sem root rodando |
+| Painel | Páginas PHP geradas no servidor | App de página única rápido, em inglês, português e espanhol |
+| Preço | Licenças pagas | Grátis, sem limite de linhas, canais ou servidores |
+
+## Desempenho medido
+
+Números dos nossos próprios testes. As ferramentas e o método estão nos repositórios, então você pode rodar
+nos seus servidores.
+
+**Abertura de canal ao vivo** (tempo até a primeira imagem no VLC 3.0.21, mediana de 10 testes, canal real):
+
+| Caso | Antes do ajuste | Bitstream agora |
+|---|---|---|
+| MPEG-TS | 1,72 s | **0,99 s** |
+| HLS, canal já rodando | 2,23 s | **0,91 s** |
+| HLS, canal começando do zero | cerca de 5,5 s | **1,27 s** |
+| Canal sob demanda (liga quando chega o primeiro espectador) | | **3,06 s** |
+
+O painel responde ao pedido de reprodução em cerca de 1 ms, e o servidor manda o primeiro byte em cerca de 90 ms.
+Todo espectador começa num quadro-chave, a partir de um pequeno buffer guardado em memória.
+
+**Um servidor, 2 núcleos de CPU, teste em loopback** (conexões e CPU, não a placa de rede):
+
+| Espectadores | 10.000 | 25.000 | 50.000 |
+|---|---|---|---|
+| TS ao vivo a 234 kb/s | 2,95 Gb/s | 7,20 Gb/s | 14,5 Gb/s |
+| Filmes a 320 kb/s | 3,20 Gb/s | 8,08 Gb/s | 16,2 Gb/s |
+| Espectadores que caíram ou ficaram para trás | 0 | 0 | 0 |
+| Memória por espectador | 40 KB | 40 KB | 40 KB |
+
+**CPU comparada ao nginx**, 1.000 espectadores de filmes a 5 Mb/s em HTTP: o Bitstream usa **15% de um núcleo por Gb/s**,
+igual ao nginx, sem nenhuma reconexão. Os canais ao vivo caíram de 62% para **32%** de um núcleo por Gb/s depois de
+agrupar as escritas. O proxy do painel (`bs-edge`) roda com **14 a 19 MB** de memória.
+
+> Um teste lado a lado com um painel da era Xtream Codes, no mesmo servidor, está planejado. Até lá, a tabela
+> acima compara os desenhos, e os números são nossos.
+
+## O que já funciona
+
+- Canais ao vivo com ffmpeg copiando ou com baixa latência sob demanda (LLOD), fontes reserva com volta automática para a principal, e início e parada sob demanda.
+- Entrega em MPEG-TS, HLS e HLS adaptativo, feita em Go, com início rápido num quadro-chave.
+- Filmes, séries e episódios, rádio, e canais 24/7 montados com os seus próprios filmes e episódios.
+- API de clientes compatível com Xtream: `player_api.php`, `get.php` (m3u e m3u_plus) e `xmltv.php`.
+- Linhas com limite de conexões, testes, planos, bouquets, controle de conteúdo adulto e derrubada na hora.
+- Revendas e sub-revendas com créditos, planos e um painel próprio que funciona bem no celular.
+- Conexões ao vivo, histórico de conexões e tempo de abertura dos canais (média e p95).
+- Vários servidores: nodes, nodes proxy que escondem os nodes, árvore de servidores e instalação por SSH com um clique.
+- Proxy do painel (`bs-edge`) atrás da Cloudflare, para ninguém descobrir o IP real do painel.
+- Importação de M3U com várias fontes por canal, importação e ligação de EPG, e dados do TMDB.
+- Ferramentas: edição e exclusão em massa, ordem dos canais, localizar e substituir nas fontes.
+- Dashboard com checagem do serviço, CPU, memória e banda por máquina, e todos os processos de cada máquina.
+- Segurança: 2FA, papéis e permissões, registro de auditoria, chaves de API e tokens de reprodução assinados.
+- Backups, plugins, assistente de IA para os logs e assistente de configuração.
+- Painel em inglês, português (Brasil) e espanhol, nos temas claro e escuro.
+
+## Próximas metas
+
+- Importar de painéis XC_VM e XUI.one (linhas, revendas, canais e filmes).
+- Um teste lado a lado com um painel da era Xtream Codes, no mesmo servidor.
+- Catch-up e timeshift para todos os canais.
+- Aparelhos MAG e Enigma2, e entrada RTMP.
+- Pastas monitoradas que adicionam filmes e séries com dados do TMDB.
+- nginx com TLS no kernel para servidores de filmes em HTTPS muito carregados.
+- Mais testes em servidores novos (entrada de uma segunda máquina, restauração completa de backup) e depois a versão 1.0.
 
 ## Instalar
 
@@ -48,4 +139,4 @@ em repositório nenhum. As mudanças ficam no [CHANGELOG.md](CHANGELOG.md).
 ## Licença
 
 O código deste repositório está sob a GNU Affero General Public License v3.0 only (veja [LICENSE](LICENSE)).
-Os binários dos releases seguem os termos em [TERMS.md](TERMS.md).
+Os binários dos releases seguem os termos em [TERMS.md](TERMS.md) (em inglês).
