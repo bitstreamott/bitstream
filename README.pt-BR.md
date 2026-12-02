@@ -2,11 +2,13 @@
 
 [English](README.md) | **Português** | [Español](README.es.md)
 
+<p align="center"><a href="https://bitstreamott.com/get-license"><img src="https://img.shields.io/badge/Pegue%20sua%20licença%20grátis-bitstreamott.com-1e5a43?style=for-the-badge" alt="Pegue sua licença grátis" height="36"></a></p>
+
 > [!WARNING]
 > **Beta, em desenvolvimento ativo.** O Bitstream funciona de ponta a ponta nos nossos servidores de teste, mas ainda não chegou à versão 1.0.
 > Pode haver mudanças entre versões: leia o [CHANGELOG](CHANGELOG.md) antes de atualizar. Teste antes de levar clientes reais.
 
-Bitstream é um painel para gerenciar IPTV e streaming: canais ao vivo, filmes,
+Bitstream é um painel para gerenciar streaming OTT: canais ao vivo, filmes,
 séries, rádio, linhas, revendedores e servidores de streaming (nodes). Os
 players se conectam por uma API compatível com Xtream.
 
@@ -15,7 +17,7 @@ players se conectam por uma API compatível com Xtream.
 
 ## Por que o Bitstream
 
-Quase todos os painéis de IPTV de hoje vêm do Xtream Codes, que foi derrubado em 2019. O XUI.one e painéis
+Quase todos os painéis desse tipo hoje vêm do Xtream Codes, que foi derrubado em 2019. O XUI.one e painéis
 parecidos mantêm o mesmo desenho: PHP e MySQL em cada pedido, nginx na frente de tudo e código fechado ou
 difícil de auditar. Esse desenho mostra a idade:
 
@@ -34,7 +36,7 @@ então os players que seus clientes já usam continuam funcionando, e muda o que
 | Canais | ffmpeg, com opções de transcodificação | ffmpeg só copiando (sem recodificar, pouca CPU), ffmpeg 4.4 a 8.x |
 | Serviços | Uma pilha compartilhada por servidor | Um usuário de sistema por serviço, sem root rodando |
 | Painel | Páginas PHP geradas no servidor | App de página única rápido, em inglês, português e espanhol |
-| Preço | Licenças pagas | Grátis, sem limite de linhas, canais ou servidores |
+| Preço | Licenças pagas | Grátis, sem limite de linhas, canais ou servidores ([pegue sua licença grátis](https://bitstreamott.com/get-license)) |
 
 ## Desempenho medido
 
@@ -99,7 +101,8 @@ agrupar as escritas. O proxy do painel (`bs-edge`) roda com **14 a 19 MB** de me
 
 ## Instalar
 
-Em um servidor novo, como root:
+1. Pegue sua chave de licença grátis em **[bitstreamott.com/get-license](https://bitstreamott.com/get-license)**. Leva um minuto, e o assistente de configuração pede essa chave. As chaves vêm só do nosso site, nunca de dentro de um painel.
+2. Em um servidor novo, como root:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/bitstreamott/bitstream/main/deploy/install.sh | sudo bash -s -- --role both
@@ -116,6 +119,7 @@ streaming. Veja todas as opções com `--help`.
 
 - Ubuntu 22.04, Ubuntu 24.04 ou Debian 12, em amd64 ou arm64. Testado de ponta a ponta no Ubuntu 24.04.
 - Acesso root e internet no servidor.
+- Uma chave de licença grátis de [bitstreamott.com/get-license](https://bitstreamott.com/get-license). Uma chave vale para um painel.
 - Um domínio na Cloudflare e um token de API (Zone:Zone:Read e Zone:DNS:Edit) para o assistente de configuração.
 
 ## Links

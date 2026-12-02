@@ -1,14 +1,16 @@
-<p align="center"><img src=".github/assets/banner.png" alt="Bitstream: IPTV and streaming panel" width="100%"></p>
+<p align="center"><img src=".github/assets/banner.png" alt="Bitstream: OTT streaming panel" width="100%"></p>
 
 # Bitstream
 
 **English** | [Português](README.pt-BR.md) | [Español](README.es.md)
 
+<p align="center"><a href="https://bitstreamott.com/get-license"><img src="https://img.shields.io/badge/Get%20your%20free%20license-bitstreamott.com-1e5a43?style=for-the-badge" alt="Get your free license" height="36"></a></p>
+
 > [!WARNING]
 > **Beta, in active development.** Bitstream works end to end on our test servers, but it is not 1.0 yet.
 > Expect changes between releases and read the [CHANGELOG](CHANGELOG.md) before you upgrade. Test it before you move real clients to it.
 
-Bitstream is a panel to run IPTV and streaming: live channels, movies, series,
+Bitstream is a panel to run OTT streaming: live channels, movies, series,
 radio, lines, resellers and streaming servers (nodes). Players connect
 through an Xtream compatible API.
 
@@ -17,7 +19,7 @@ through an Xtream compatible API.
 
 ## Why Bitstream
 
-Most IPTV panels today descend from Xtream Codes, which was shut down in 2019. XUI.one and similar panels
+Most streaming panels of this kind today descend from Xtream Codes, which was shut down in 2019. XUI.one and similar panels
 keep its design: PHP and MySQL in the request path, nginx in front of everything, and code that is closed
 or hard to audit. That design shows its age:
 
@@ -36,7 +38,7 @@ players your clients already use keep working, and changes what is underneath:
 | Channels | ffmpeg, with transcoding options | ffmpeg copy only (no re-encoding, low CPU), ffmpeg 4.4 to 8.x |
 | Services | One shared stack per server | One system user per service, no root at run time |
 | Panel | Server-rendered PHP pages | Fast single page app in English, Portuguese and Spanish |
-| Price | Paid licenses | Free, no limits on lines, channels or servers |
+| Price | Paid licenses | Free, no limits on lines, channels or servers ([get a free license](https://bitstreamott.com/get-license)) |
 
 ## Measured performance
 
@@ -101,7 +103,8 @@ batching writes. The panel proxy (`bs-edge`) runs in **14 to 19 MB** of memory.
 
 ## Install
 
-On a fresh server, as root:
+1. Get your free license key at **[bitstreamott.com/get-license](https://bitstreamott.com/get-license)**. It takes a minute, and the setup wizard asks for it. Keys come only from our site, never from inside a panel.
+2. On a fresh server, as root:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/bitstreamott/bitstream/main/deploy/install.sh | sudo bash -s -- --role both
@@ -119,6 +122,7 @@ servers apart. See every option with `--help`.
 
 - Ubuntu 22.04, Ubuntu 24.04 or Debian 12, on amd64 or arm64. Tested end to end on Ubuntu 24.04.
 - Root access and internet on the server.
+- A free license key from [bitstreamott.com/get-license](https://bitstreamott.com/get-license). One key works on one panel.
 - A domain on Cloudflare and an API token (Zone:Zone:Read and Zone:DNS:Edit) for the setup wizard.
 
 ## Links
