@@ -73,6 +73,22 @@ batching writes. The panel proxy (`bs-edge`) runs in **14 to 19 MB** of memory.
 > A side by side run against an Xtream Codes era panel on the same server is planned. Until then, the table
 > above compares designs, and the numbers are ours.
 
+## How much a server can take
+
+Plan with **3 Mb/s per viewer**, and 3 Mb/s for each channel the server downloads from its source.
+A 1 Gb/s upload serves about **300 viewers** (about 266 with the 20 % we keep spare).
+
+| Each | Uses |
+|---|---|
+| Viewer | 3 Mb/s of upload, about 50 KB of memory |
+| Channel | 3 Mb/s of download, about 50 MB of memory (ffmpeg and its buffer), a small part of one core |
+| One CPU core | about 1,000 viewers at 3 Mb/s |
+
+On a small VPS memory runs out first, mostly from channels. The setup wizard and the node page run a test
+on the server (CPU, memory, disk, network card and a speed test) and show how many viewers and channels it
+can take. That number becomes the server's viewer limit. When the panel, PostgreSQL and Redis run on the same
+server, their memory is set aside first. Disk for movies and the TV archive is not counted.
+
 ## What works today
 
 - Live channels with ffmpeg copy or low latency on demand (LLOD), backup sources with automatic return to the main one, and on-demand start and stop.

@@ -71,6 +71,23 @@ agrupar las escrituras. El proxy del panel (`bs-edge`) funciona con **14 a 19 MB
 > Una prueba lado a lado con un panel de la era Xtream Codes, en el mismo servidor, está planeada. Hasta entonces,
 > la tabla de arriba compara los diseños, y los números son nuestros.
 
+## Cuánto aguanta un servidor
+
+Planifica con **3 Mb/s por espectador**, y 3 Mb/s por cada canal que el servidor descarga de su origen.
+Una subida de 1 Gb/s atiende unos **300 espectadores** (unos 266 con el 20 % de reserva que dejamos).
+
+| Cada | Usa |
+|---|---|
+| Espectador | 3 Mb/s de subida, unos 50 KB de memoria |
+| Canal | 3 Mb/s de bajada, unos 50 MB de memoria (ffmpeg y su búfer), una pequeña parte de un núcleo |
+| Un núcleo de CPU | unos 1.000 espectadores a 3 Mb/s |
+
+En un VPS pequeño la memoria se acaba primero, sobre todo por los canales. El asistente de configuración
+y la página del servidor hacen una prueba en la máquina (CPU, memoria, disco, tarjeta de red y una prueba
+de velocidad) y muestran cuántos espectadores y canales aguanta. Ese número pasa a ser el límite de
+espectadores del servidor. Cuando el panel, PostgreSQL y Redis corren en el mismo servidor, su memoria se
+reserva antes. El disco para películas y el archivo de TV no se cuenta.
+
 ## Lo que ya funciona
 
 - Canales en vivo con ffmpeg copiando o con baja latencia bajo demanda (LLOD), fuentes de respaldo con vuelta automática a la principal, y arranque y parada bajo demanda.
