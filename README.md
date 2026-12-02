@@ -107,16 +107,20 @@ batching writes. The panel proxy (`bs-edge`) runs in **14 to 19 MB** of memory.
 2. On a fresh server, as root:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/bitstreamott/bitstream/main/deploy/install.sh | sudo bash -s -- --role both
+curl -fsSL https://raw.githubusercontent.com/bitstreamott/bitstream/main/deploy/install.sh | sudo bash
 ```
 
-The installer downloads the binaries and the panel from the
+3. Open the address it prints and follow the setup wizard. The wizard installs
+the database and Redis (or connects yours), puts streaming on this server if
+you want, turns on the firewall and connects Cloudflare. It explains each
+choice as you go. Add more servers later from the panel.
+
+The installer downloads the release from the
 [Releases](https://github.com/bitstreamott/bitstream/releases) of this
-repository and checks each file against the release `SHA256SUMS`. Use
-`--version v1.2.0` for a given release and `--dry-run` to print the URLs it
-would fetch, without changing anything. `--role control`, `--role node` and
-`--node --join <token> --control <url>` keep the panel and the streaming
-servers apart. See every option with `--help`.
+repository and checks each file against the release `SHA256SUMS`. It has two
+options: `--version v1.2.0` for a given release and `--dry-run` to see what it
+would do, without changing anything. Run it again on an installed server to
+update Bitstream.
 
 ## Requirements
 

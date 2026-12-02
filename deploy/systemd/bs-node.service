@@ -19,8 +19,8 @@ LimitNPROC=65536
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 # Every path bs-node writes: state, work and archive (data/node, set by
-# install.sh), logs, the join token, tune requests and vod_dir (media/vod).
-# install.sh creates vod_dir and archive_dir (not on a proxy) and appends a
+# bs-provision.sh), logs, the join token, tune requests and vod_dir (media/vod).
+# bs-provision.sh creates vod_dir and archive_dir (not on a proxy) and appends a
 # custom BS_VOD_DIR or BS_ARCHIVE_DIR to this line. media_roots are read only.
 # An archive folder set per node in the panel still needs its own entry.
 ReadWritePaths=/opt/bitstream/data/node /opt/bitstream/logs -/opt/bitstream/data/join -/opt/bitstream/data/tune -/opt/bitstream/media/vod
@@ -51,7 +51,7 @@ LockPersonality=yes
 SystemCallArchitectures=native
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 UMask=0027
-# MemoryMax: set with install.sh --memory-max (drop-in in bs-node.service.d/).
+# MemoryMax: set with bs-provision.sh --memory-max (drop-in in bs-node.service.d/).
 
 [Install]
 WantedBy=multi-user.target

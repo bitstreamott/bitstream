@@ -105,15 +105,20 @@ agrupar as escritas. O proxy do painel (`bs-edge`) roda com **14 a 19 MB** de me
 2. Em um servidor novo, como root:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/bitstreamott/bitstream/main/deploy/install.sh | sudo bash -s -- --role both
+curl -fsSL https://raw.githubusercontent.com/bitstreamott/bitstream/main/deploy/install.sh | sudo bash
 ```
 
-O instalador baixa os binários e o painel dos [Releases](https://github.com/bitstreamott/bitstream/releases)
-deste repositório e confere cada arquivo com o `SHA256SUMS` do release. Use
-`--version v1.2.0` para um release específico e `--dry-run` para ver os
-endereços que ele vai baixar, sem mudar nada. `--role control`, `--role node`
-e `--node --join <token> --control <url>` separam o painel dos servidores de
-streaming. Veja todas as opções com `--help`.
+3. Abra o endereço que ele mostra e siga o assistente de configuração. O
+assistente instala o banco de dados e o Redis (ou conecta os seus), coloca o
+streaming neste servidor se você quiser, liga o firewall e conecta o
+Cloudflare. Ele explica cada escolha no caminho. Adicione mais servidores
+depois, pelo painel.
+
+O instalador baixa o release dos [Releases](https://github.com/bitstreamott/bitstream/releases)
+deste repositório e confere cada arquivo com o `SHA256SUMS` do release. Ele tem
+duas opções: `--version v1.2.0` para um release específico e `--dry-run` para
+ver o que ele faria, sem mudar nada. Rode de novo em um servidor já instalado
+para atualizar o Bitstream.
 
 ## Requisitos
 

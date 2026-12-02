@@ -1,0 +1,21 @@
+[Unit]
+Description=Bitstream setup helper (installs what the setup wizard asks, as root)
+Documentation=file:///opt/bitstream/README
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Root on purpose: it installs packages and services. It only listens on a
+# Unix socket that bs-control alone may use, runs a fixed list of actions with
+# checked parameters, and refuses everything once setup is done.
+ExecStart=/opt/bitstream/bin/bs-setupd
+RuntimeDirectory=bitstream
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+Restart=on-failure
+RestartSec=2s
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

@@ -1,923 +1,163 @@
 #!/usr/bin/env bash
-# Bitstream installer for Ubuntu 22.04 / 24.04 and Debian 12.
+# Bitstream installer for Ubuntu 22.04 / 24.04 and Debian 12, amd64 or arm64.
 #
-#   sudo ./install.sh --role both                      control + node on one host
-#   sudo ./install.sh --role control
-#   sudo ./install.sh --node --join <token> --control https://panel.example.com:8443 [--domain edge1.example.com]
-#   sudo ./install.sh --role proxy --join <token> --control https://panel.example.com:8443   proxy edge (no ffmpeg)
-#   sudo ./install.sh --role edge --join <token> --control https://control.example.com:8443   panel proxy (bs-edge only)
-#   sudo ./install.sh --role license                   platform license server (not for panel owners)
-#   curl -fsSL https://raw.githubusercontent.com/bitstreamott/bitstream/main/deploy/install.sh | sudo bash -s -- --role both
-#   ./install.sh --dry-run --version v1.2.0             print the release asset URLs and exit
+#   curl -fsSL https://raw.githubusercontent.com/bitstreamott/bitstream/main/deploy/install.sh | sudo bash
 #
-# Binaries, the web panel and the deploy files come from the GitHub Releases of
-# bitstreamott/bitstream (latest, or --version), checked against SHA256SUMS.
-# --binaries DIR or --release-url TARBALL use local or other builds instead.
-# Safe to run again: secrets are kept, configs are updated in place, existing
-# Postgres/Redis/ffmpeg installs are reused.
+# It installs the panel and opens its setup wizard. Everything else (database,
+# Redis, streaming on this server, firewall, Cloudflare, more servers) is chosen
+# and installed from the wizard. On a server that is already installed it
+# upgrades Bitstream and changes nothing else.
+#
+# Options:
+#   --version v1.2.0   install this release instead of the latest
+#   --dry-run          print what would be downloaded and done, change nothing
+#   -h, --help         this help
 set -euo pipefail
 
 PREFIX=/opt/bitstream
-ROLE=""
-JOIN_TOKEN=""
-CONTROL_URL=""
-FFMPEG_LIST=""          # empty = manifest default, "all", "none", or "4.4,8.1"
-FFMPEG_FORCE=0
-FIREWALL=on             # on | rules (add rules, do not enable ufw) | off
-DO_SYSCTL=1
-SKIP_BINARIES=0
-BIN_DIR=""
-RELEASE_URL=""
-REPO=${BS_RELEASE_REPO:-bitstreamott/bitstream}
-VERSION=""             # empty = latest release
+REPO=bitstreamott/bitstream
+VERSION=""
 DRY_RUN=0
-MEMORY_MAX=""
-PUBLIC_HOST=""
-NODE_DOMAIN=""          # node: public domain viewers are sent to (--domain)
-ASSUME_YES=0
-PROXY=0                 # --role proxy: a node without ffmpeg, tuned for many connections
-# External services (control). Empty = local Postgres / Redis installed here.
-DB_URL=""; DB_DIRECT_URL=""; DB_CA=""; PGBOUNCER=0
-REDIS_ADDR=""; REDIS_USER=""; REDIS_PASSWORD=""; REDIS_TLS=0; REDIS_CA=""
-SPA_ORIGINS=""
-FORCE_OS=0
 
 log()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
-usage() {
-  sed -n '2,17p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'
-  cat <<'EOF'
-
-Options:
-  --role control|node|both|license|proxy   what to install (asked when omitted on a terminal);
-                                      proxy is a node that fronts other nodes: no ffmpeg, proxy tuning.
-                                      The panel makes it a proxy from the join token (Servers > Add proxy).
-                                      edge is a panel proxy (bs-edge): it hides the control IP behind
-                                      Cloudflare. Only the binary and a unit: no ffmpeg, no database.
-  --node                              same as --role node
-  --join TOKEN --control URL          enroll this node with a control plane (URL of the 8443 node API)
-  --ffmpeg LIST                       ffmpeg builds for nodes: "all", "none" or e.g. "4.4,7.1,latest"
-                                      (default: the manifest "default" list); --ffmpeg-force re-downloads
-  --firewall on|rules|off             ufw: enable with rules (default), only add rules, or leave alone
-  --no-sysctl                         do not write /etc/sysctl.d/90-bitstream.conf
-  --binaries DIR                      where bs-control, bs-node, bs-license are (default: <release>/bin)
-  --skip-binaries                     do not copy binaries; start only what is already in /opt/bitstream/bin
-  --version TAG                       release to install, like v1.2.0 (default: the latest release)
-  --repo OWNER/NAME                   GitHub repository with the releases (default bitstreamott/bitstream)
-  --dry-run                           print the release asset URLs it would fetch and exit
-  --release-url URL                   download and use a release tarball instead (bin/, web/, deploy/)
-  --memory-max SIZE                   systemd MemoryMax for bs-control and bs-node (e.g. 2G)
-  --public-host HOST                  public name or IP of this host (default: detected primary IP)
-  --domain NAME                       node: its public domain (e.g. edge1.example.com); asked on a terminal
-  --db-url DSN                        control: external Postgres 14+ (sslmode=verify-full or require); default local
-  --db-ca FILE                        CA bundle of the external Postgres (database.ca_file)
-  --db-direct-url DSN                 direct Postgres URL for migrations and backups, when --db-url is a pooler
-  --pgbouncer                         --db-url is PgBouncer in transaction pooling (exec_mode cache_describe)
-  --redis-addr HOST:PORT              control: external Redis (default local, recommended: it is on the play path)
-  --redis-user U --redis-password P   Redis ACL user and password
-  --redis-tls [--redis-ca FILE]       TLS to Redis, optionally with a private CA
-  --spa-origins LIST                  panel origins on another host, e.g. https://panel.example.com (Cloudflare Pages)
-  --force-os                          try anyway on an untested distribution
-  -y, --yes                           never ask
-EOF
-}
-
 while [ $# -gt 0 ]; do
   case "$1" in
-    --role) ROLE="${2:-}"; shift ;;
-    --node) ROLE=node ;;
-    --join) JOIN_TOKEN="${2:-}"; shift ;;
-    --control) CONTROL_URL="${2:-}"; shift ;;
-    --ffmpeg) FFMPEG_LIST="${2:-}"; shift ;;
-    --ffmpeg-force) FFMPEG_FORCE=1 ;;
-    --firewall) FIREWALL="${2:-}"; shift ;;
-    --no-firewall) FIREWALL=off ;;
-    --no-sysctl) DO_SYSCTL=0 ;;
-    --binaries) BIN_DIR="${2:-}"; shift ;;
-    --skip-binaries) SKIP_BINARIES=1 ;;
-    --release-url) RELEASE_URL="${2:-}"; shift ;;
-    --version) VERSION="${2:-}"; shift ;;
-    --repo) REPO="${2:-}"; shift ;;
+    --version) VERSION="${2:-}"; [ -n "$VERSION" ] || die "--version needs a release, like v1.2.0"; shift ;;
     --dry-run) DRY_RUN=1 ;;
-    --memory-max) MEMORY_MAX="${2:-}"; shift ;;
-    --public-host) PUBLIC_HOST="${2:-}"; shift ;;
-    --domain) NODE_DOMAIN="${2:-}"; shift ;;
-    --db-url) DB_URL="${2:-}"; shift ;;
-    --db-direct-url) DB_DIRECT_URL="${2:-}"; shift ;;
-    --db-ca) DB_CA="${2:-}"; shift ;;
-    --pgbouncer) PGBOUNCER=1 ;;
-    --redis-addr) REDIS_ADDR="${2:-}"; shift ;;
-    --redis-user) REDIS_USER="${2:-}"; shift ;;
-    --redis-password) REDIS_PASSWORD="${2:-}"; shift ;;
-    --redis-tls) REDIS_TLS=1 ;;
-    --redis-ca) REDIS_CA="${2:-}"; shift ;;
-    --spa-origins) SPA_ORIGINS="${2:-}"; shift ;;
-    --force-os) FORCE_OS=1 ;;
-    -y|--yes) ASSUME_YES=1 ;;
-    -h|--help) usage; exit 0 ;;
-    *) die "unknown option $1 (see --help)" ;;
+    -h|--help) sed -n '2,14p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) die "unknown option $1. Only --version and --dry-run exist: the rest is set up in the panel." ;;
   esac
   shift
 done
 
-# --- GitHub release assets -------------------------------------------------------
-# Asset names carry no version, so releases/latest/download works:
-#   bs-control-linux-ARCH, bs-node-linux-ARCH, bs-license-linux-ARCH, bs-edge-linux-ARCH,
-#   bitstream-web.tar.gz (the SPA), bitstream-deploy.tar.gz (systemd units,
-#   ffmpeg manifest and build script, this installer), SHA256SUMS.
-release_base() {
-  if [ -n "$VERSION" ]; then echo "https://github.com/$REPO/releases/download/$VERSION"
-  else echo "https://github.com/$REPO/releases/latest/download"; fi
-}
-# release_assets ROLE ARCH: the files this role needs.
-release_assets() {
-  local r=$1 a=$2
-  echo SHA256SUMS bitstream-deploy.tar.gz
-  case "$r" in
-    control) echo "bs-control-linux-$a" bitstream-web.tar.gz ;;
-    node) echo "bs-node-linux-$a" ;;
-    both) echo "bs-control-linux-$a" "bs-node-linux-$a" bitstream-web.tar.gz ;;
-    license) echo "bs-license-linux-$a" ;;
-    proxy) echo "bs-node-linux-$a" ;;
-    edge) echo "bs-edge-linux-$a" ;;
-    *) echo "bs-control-linux-$a" "bs-node-linux-$a" "bs-license-linux-$a" "bs-edge-linux-$a" bitstream-web.tar.gz ;;
-  esac
-}
-# fetch_release DIR: download and verify the assets for $ROLE/$ARCH into DIR.
-fetch_release() {
-  local d=$1 base f sum
-  base=$(release_base)
-  mkdir -p "$d"
-  log "downloading release ${VERSION:-latest} from github.com/$REPO"
-  curl -fsSL --retry 3 -o "$d/SHA256SUMS" "$base/SHA256SUMS" || die "cannot download $base/SHA256SUMS (wrong --version?)"
-  for f in $(release_assets "$ROLE" "$ARCH"); do
-    [ "$f" = SHA256SUMS ] && continue
-    curl -fsSL --retry 3 -o "$d/$f" "$base/$f" || die "cannot download $base/$f"
-    sum=$(awk -v f="$f" '$2 == f || $2 == "*"f {print $1}' "$d/SHA256SUMS")
-    [ -n "$sum" ] || die "$f is not listed in SHA256SUMS"
-    echo "$sum  $d/$f" | sha256sum -c --quiet - || die "checksum mismatch for $f"
-  done
-  log "checksums OK"
-}
+ARCH=$(dpkg --print-architecture 2>/dev/null || uname -m)
+case "$ARCH" in x86_64) ARCH=amd64 ;; aarch64) ARCH=arm64 ;; esac
+
+# The tag behind "latest", so the panel and the node bundle know their version.
+if [ -z "$VERSION" ]; then
+  VERSION=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" | sed -n 's#.*/tag/##p')
+  [ -n "$VERSION" ] || die "cannot find the latest release of $REPO"
+fi
+# BS_RELEASE_BASE: internal, for tests against a local copy of a release.
+BASE=${BS_RELEASE_BASE:-https://github.com/$REPO/releases/download/$VERSION}
+BINS="bs-control bs-setupd bs-node bs-edge"
+ASSETS="SHA256SUMS bitstream-deploy.tar.gz bitstream-web.tar.gz"
+for b in $BINS; do ASSETS="$ASSETS $b-linux-$ARCH"; done
+
+INSTALLED=0
+[ -f "$PREFIX/etc/control.env" ] && grep -q '^BS_DATABASE_URL=.' "$PREFIX/etc/control.env" && INSTALLED=1
 
 if [ "$DRY_RUN" = 1 ]; then
-  ARCH=$(dpkg --print-architecture 2>/dev/null || uname -m)
-  case "$ARCH" in x86_64) ARCH=amd64 ;; aarch64) ARCH=arm64 ;; esac
-  for f in $(release_assets "${ROLE:-all}" "$ARCH"); do echo "$(release_base)/$f"; done
+  echo "Release $VERSION for $ARCH:"
+  for f in $ASSETS; do echo "  $BASE/$f"; done
+  if [ "$INSTALLED" = 1 ]; then echo "This server is set up: the files above replace the installed ones, then the services restart."
+  else echo "Then: panel and setup helper under $PREFIX, setup wizard on port 8080."; fi
   exit 0
 fi
 
 [ "$(id -u)" -eq 0 ] || die "run as root (sudo)"
-
-# --- environment checks -------------------------------------------------------
-
 . /etc/os-release
 case "${ID}:${VERSION_ID}" in
   ubuntu:22.04|ubuntu:24.04|debian:12) ;;
-  *) [ "$FORCE_OS" = 1 ] || die "unsupported OS ${PRETTY_NAME:-unknown}; tested on Ubuntu 22.04/24.04 and Debian 12 (use --force-os to try)";;
+  *) die "unsupported system ${PRETTY_NAME:-unknown}. Bitstream runs on Ubuntu 22.04, Ubuntu 24.04 or Debian 12." ;;
 esac
-ARCH=$(dpkg --print-architecture)
-case "$ARCH" in amd64|arm64) ;; *) die "unsupported architecture $ARCH" ;; esac
-MEM_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
+case "$ARCH" in amd64|arm64) ;; *) die "unsupported architecture $ARCH (amd64 or arm64)" ;; esac
+command -v curl >/dev/null && command -v systemctl >/dev/null || die "curl and systemd are needed"
 
-if [ -n "$JOIN_TOKEN" ] && [ -z "$ROLE" ]; then ROLE=node; fi
-if [ -z "$ROLE" ]; then
-  if [ "$ASSUME_YES" = 0 ] && [ -r /dev/tty ]; then
-    printf 'What should this server run?\n  1) control only (recommended for the main server)\n  2) node only\n  3) control + node on one server (test lab only)\n  4) license server (platform only)\nChoice [1]: '
-    read -r c </dev/tty || c=1
-    case "${c:-1}" in 1) ROLE=control ;; 2) ROLE=node ;; 3) ROLE=both ;; 4) ROLE=license ;; *) die "invalid choice" ;; esac
-  else
-    ROLE=both
-  fi
-fi
-# A proxy is a node without ffmpeg: the join token tells the panel its role.
-if [ "$ROLE" = proxy ]; then ROLE=node; PROXY=1; [ -n "$FFMPEG_LIST" ] || FFMPEG_LIST=none; fi
-case "$ROLE" in control|node|both|license|edge) ;; *) die "--role must be control, node, both, license, proxy or edge" ;; esac
-if [ "$ROLE" = both ]; then
-  warn "role 'both' is for a test lab: streaming load on this server slows the panel, and one failure stops everything. Use --role control plus separate nodes for customers."
-fi
-# Control: local or external Postgres and Redis (asked on a terminal, Enter keeps local).
-if [ "$ROLE" = control ] && [ "$ASSUME_YES" = 0 ] && [ -r /dev/tty ] && [ -z "$DB_URL$REDIS_ADDR" ]; then
-  printf 'External PostgreSQL URL (Enter for a local one on this server): ' >/dev/tty
-  read -r DB_URL </dev/tty || DB_URL=""
-  if [ -n "$DB_URL" ]; then
-    printf 'CA file for it (Enter if none): ' >/dev/tty; read -r DB_CA </dev/tty || DB_CA=""
-    printf 'Is that URL PgBouncer in transaction mode? [y/N]: ' >/dev/tty; read -r c </dev/tty || c=""
-    case "$c" in y|Y) PGBOUNCER=1 ;; esac
-    # Optional for a plain server. A Neon "-pooler" host derives its own.
-    printf 'Direct PostgreSQL URL, for migrations and backups (Enter if none): ' >/dev/tty; read -r DB_DIRECT_URL </dev/tty || true
-  fi
-  printf 'External Redis host:port (Enter for a local one, recommended): ' >/dev/tty
-  read -r REDIS_ADDR </dev/tty || REDIS_ADDR=""
-  if [ -n "$REDIS_ADDR" ]; then
-    printf 'Redis user (Enter if none): ' >/dev/tty; read -r REDIS_USER </dev/tty || true
-    printf 'Redis password: ' >/dev/tty; read -rs REDIS_PASSWORD </dev/tty || true; echo >/dev/tty
-    printf 'Use TLS for Redis? [y/N]: ' >/dev/tty; read -r c </dev/tty || c=""
-    case "$c" in y|Y) REDIS_TLS=1 ;; esac
-  fi
-fi
-if [ -n "$DB_URL$REDIS_ADDR" ] && [ "$ROLE" != control ]; then die "--db-url and --redis-addr are for --role control"; fi
-if [ "$PGBOUNCER" = 1 ] && [ -z "$DB_DIRECT_URL" ]; then die "--pgbouncer needs --db-direct-url (migrations take a session lock a transaction pooler cannot keep)"; fi
-for f in "$DB_CA" "$REDIS_CA"; do [ -z "$f" ] || [ -r "$f" ] || die "cannot read $f"; done
-has_role() { [ "$ROLE" = "$1" ] || { [ "$ROLE" = both ] && { [ "$1" = control ] || [ "$1" = node ]; }; }; }
-if [ "$ROLE" = node ] && [ -n "$JOIN_TOKEN" ] && [ -z "$CONTROL_URL" ]; then die "--join needs --control <url>"; fi
-# A node on its own machine: ask for its public domain (optional, Enter skips).
-if [ "$ROLE" = node ] && [ -n "$JOIN_TOKEN" ] && [ -z "$NODE_DOMAIN" ] && [ "$ASSUME_YES" = 0 ] && [ -r /dev/tty ]; then
-  printf 'Public domain of this server (like edge1.example.com, Enter to skip): ' >/dev/tty
-  read -r NODE_DOMAIN </dev/tty || NODE_DOMAIN=""
-fi
-NODE_DOMAIN=$(printf '%s' "$NODE_DOMAIN" | tr 'A-Z' 'a-z' | sed 's/\.$//')
-if [ -n "$NODE_DOMAIN" ] && ! printf '%s' "$NODE_DOMAIN" | grep -Eq '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$'; then
-  die "--domain $NODE_DOMAIN is not a domain like edge1.example.com (no http://, no port)"
-fi
-case "$FIREWALL" in on|rules|off) ;; *) die "--firewall must be on, rules or off" ;; esac
-
-# --- source tree (release or checkout) ------------------------------------------
+# --- download and check ----------------------------------------------------------
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-SRC=""
-here="${BASH_SOURCE[0]:-}"
-if [ -n "$here" ] && [ -f "$here" ] && [ -d "$(dirname "$here")/systemd" ]; then SRC="$(cd "$(dirname "$here")/.." && pwd)"; fi
-if [ -n "$RELEASE_URL" ]; then
-  log "downloading release $RELEASE_URL"
-  curl -fsSL --retry 3 -o "$TMP/release.tar.gz" "$RELEASE_URL"
-  mkdir -p "$TMP/release" && tar -xzf "$TMP/release.tar.gz" -C "$TMP/release"
-  SRC=$(dirname "$(find "$TMP/release" -path '*/deploy/install.sh' | head -1)")/..
-elif [ -z "$BIN_DIR" ] && [ "$SKIP_BINARIES" = 0 ]; then
-  # Default: GitHub release assets, laid out like a release tarball in $TMP/gh.
-  fetch_release "$TMP/dl"
-  G=$TMP/gh; mkdir -p "$G/bin"
-  for b in bs-control bs-node bs-license bs-edge; do
-    [ -f "$TMP/dl/$b-linux-$ARCH" ] && install -m 0755 "$TMP/dl/$b-linux-$ARCH" "$G/bin/$b"
-  done
-  if [ -f "$TMP/dl/bitstream-web.tar.gz" ]; then mkdir -p "$G/web" && tar -xzf "$TMP/dl/bitstream-web.tar.gz" -C "$G/web"; fi
-  # Deploy files from the same release, so units and binaries always match.
-  tar -xzf "$TMP/dl/bitstream-deploy.tar.gz" -C "$G"
-  SRC=$G
+log "downloading Bitstream $VERSION ($ARCH)"
+curl -fsSL --retry 3 -o "$TMP/SHA256SUMS" "$BASE/SHA256SUMS" || die "cannot download $BASE/SHA256SUMS (does release $VERSION exist?)"
+grep -q "bs-setupd-linux-$ARCH" "$TMP/SHA256SUMS" ||
+  die "release $VERSION is older than the panel installer. Install a newer release with --version."
+for f in $ASSETS; do
+  [ "$f" = SHA256SUMS ] && continue
+  curl -fsSL --retry 3 -o "$TMP/$f" "$BASE/$f" || die "cannot download $BASE/$f"
+  sum=$(awk -v f="$f" '$2 == f || $2 == "*"f {print $1}' "$TMP/SHA256SUMS")
+  [ -n "$sum" ] || die "$f is not listed in SHA256SUMS"
+  echo "$sum  $TMP/$f" | sha256sum -c --quiet - || die "checksum mismatch for $f"
+done
+log "checksums OK"
+
+# The whole release stays in dist: the wizard installs from it, never from a URL.
+D=$PREFIX/dist
+rm -rf "$D.new"
+install -d -m 0755 "$PREFIX" "$D.new/bin" "$D.new/web"
+for b in $BINS; do install -m 0755 "$TMP/$b-linux-$ARCH" "$D.new/bin/$b"; done
+tar -xzf "$TMP/bitstream-web.tar.gz" -C "$D.new/web"
+tar -xzf "$TMP/bitstream-deploy.tar.gz" -C "$D.new"
+echo "$VERSION" >"$D.new/VERSION"
+chmod -R a+rX,go-w "$D.new"
+rm -rf "$D"; mv "$D.new" "$D"
+
+# --- already set up: upgrade and stop ---------------------------------------------------
+
+if [ "$INSTALLED" = 1 ]; then
+  role=control
+  [ -f /etc/systemd/system/bs-node.service ] && role=both
+  fw=rules
+  command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q "Status: active" && fw=on
+  [ -f /etc/systemd/system/bs-lockdown.timer ] || fw=off
+  log "upgrading this server (role $role)"
+  bash "$D/deploy/bs-provision.sh" --role "$role" -y --firewall "$fw" --binaries "$D/bin"
+  install -m 0755 "$D/bin/bs-setupd" "$PREFIX/bin/bs-setupd"
+  install -m 0644 "$D/deploy/systemd/bs-setupd.service" /etc/systemd/system/
+  systemctl daemon-reload && systemctl enable bs-setupd >/dev/null 2>&1 && systemctl restart bs-setupd
+  log "done: Bitstream $VERSION"
+  exit 0
 fi
-[ -n "$SRC" ] && [ -d "$SRC/deploy/systemd" ] || die "cannot find deploy/systemd; run from a checkout of bitstreamott/bitstream or let the installer download a release"
-SRC=$(cd "$SRC" && pwd)
-[ -n "$BIN_DIR" ] || BIN_DIR="$SRC/bin"
-MANIFEST="$SRC/deploy/ffmpeg-manifest.json"
 
-if [ -z "$PUBLIC_HOST" ]; then
-  PUBLIC_HOST=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1;i<NF;i++) if ($i=="src") {print $(i+1); exit}}')
-  [ -n "$PUBLIC_HOST" ] || PUBLIC_HOST=$(hostname -f)
+# --- first install: the panel in setup mode -------------------------------------------
+
+getent group bitstream >/dev/null || groupadd --system bitstream
+if ! id bs-control >/dev/null 2>&1; then
+  useradd --system --home-dir "$PREFIX" --no-create-home --shell /usr/sbin/nologin --user-group bs-control
 fi
-
-log "installing role '$ROLE' on ${PRETTY_NAME} ($ARCH, ${MEM_MB} MB RAM), source $SRC"
-
-# --- helpers ----------------------------------------------------------------------
-
-export DEBIAN_FRONTEND=noninteractive
-APT_UPDATED=0
-apt_install() {
-  local missing=()
-  for p in "$@"; do dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "ok installed" || missing+=("$p"); done
-  [ ${#missing[@]} -eq 0 ] && return 0
-  if [ "$APT_UPDATED" = 0 ]; then apt-get update -qq; APT_UPDATED=1; fi
-  log "apt install ${missing[*]}"
-  apt-get install -y -qq --no-install-recommends "${missing[@]}" >/dev/null
-}
-
-rand() { head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "${1:-32}"; }
-clamp() { local v=$1 lo=$2 hi=$3; [ "$v" -lt "$lo" ] && v=$lo; [ "$v" -gt "$hi" ] && v=$hi; echo "$v"; }
-
-# env_set FILE KEY VALUE: replace or append one KEY=VALUE, keep other lines
-# (an admin's own additions survive re-runs).
-env_set() {
-  local f=$1 k=$2 v=$3
-  touch "$f"
-  if grep -q "^${k}=" "$f"; then
-    local esc; esc=$(printf '%s' "$v" | sed 's/[&|\\]/\\&/g')
-    sed -i "s|^${k}=.*|${k}=${esc}|" "$f"
-  else
-    printf '%s=%s\n' "$k" "$v" >>"$f"
-  fi
-}
-env_get() { [ -f "$1" ] && sed -n "s/^$2=//p" "$1" | tail -1 || true; }
-
-# write_if_changed FILE (content on stdin): returns 0 when the file changed.
-write_if_changed() {
-  local f=$1 new="$TMP/new.$$"
-  cat >"$new"
-  if [ -f "$f" ] && cmp -s "$new" "$f"; then rm -f "$new"; return 1; fi
-  install -m "${2:-0644}" "$new" "$f"; rm -f "$new"; return 0
-}
-
-# Installer-owned secrets, root only. Reused on every run so passwords in
-# env files, Postgres and Redis always agree.
-SECRETS=$PREFIX/etc/.install-secrets
-secret() {
-  local k=$1 v
-  v=$(env_get "$SECRETS" "$k")
-  if [ -z "$v" ]; then v=$(rand 32); env_set "$SECRETS" "$k" "$v"; fi
-  printf '%s' "$v"
-}
-
-# --- panel edge (bs-edge): a minimal install, then stop -----------------------------
-
-# A panel proxy needs nothing but its binary, a unit and the web ports. It
-# keeps only its identity (data/edge); its settings come from the control.
-install_edge() {
-  local f=$PREFIX/etc/edge.env
-  [ -f "$PREFIX/data/edge/node.json" ] || [ -n "$JOIN_TOKEN" ] || die "--role edge needs --join <token> (Panel proxies > Add)"
-  [ -n "$CONTROL_URL" ] || [ -n "$(env_get "$f" BS_EDGE_CONTROL)" ] || die "--role edge needs --control <url of the control node API>"
-  apt_install ca-certificates curl
-  [ "$FIREWALL" != off ] && apt_install ufw
-  getent group bitstream >/dev/null || groupadd --system bitstream
-  id bs-edge >/dev/null 2>&1 || useradd --system --home-dir "$PREFIX" --no-create-home --shell /usr/sbin/nologin --user-group bs-edge
-  install -d -m 0755 "$PREFIX" "$PREFIX/bin"
-  install -d -m 0750 -o root -g bitstream "$PREFIX/etc" "$PREFIX/data"
-  usermod -a -G bitstream bs-edge
-  install -d -m 0700 -o bs-edge -g bs-edge "$PREFIX/data/edge"
-  if [ "$SKIP_BINARIES" = 0 ]; then
-    [ -f "$BIN_DIR/bs-edge" ] || die "$BIN_DIR/bs-edge not found (build it with deploy/build.sh)"
-    install -m 0755 "$BIN_DIR/bs-edge" "$PREFIX/bin/bs-edge.new" && mv -f "$PREFIX/bin/bs-edge.new" "$PREFIX/bin/bs-edge"
-  fi
-  [ -n "$CONTROL_URL" ] && env_set "$f" BS_EDGE_CONTROL "$CONTROL_URL"
-  [ -n "$JOIN_TOKEN" ] && env_set "$f" BS_EDGE_JOIN "$JOIN_TOKEN"
-  env_set "$f" BS_EDGE_STATE "$PREFIX/data/edge"
-  chown root:bs-edge "$f"; chmod 0640 "$f"
-  install -m 0644 "$SRC/deploy/systemd/bs-edge.service" /etc/systemd/system/bs-edge.service
-  systemctl daemon-reload
-  systemctl enable bs-edge >/dev/null 2>&1
-  systemctl restart bs-edge
-  if [ "$FIREWALL" != off ]; then
-    local p
-    for p in $( (sshd -T 2>/dev/null | awk '$1 == "port" {print $2}'; echo 22) | sort -u); do ufw allow "$p/tcp" comment 'ssh' >/dev/null; done
-    # 80/443 for Cloudflare, 8443 for node channels relayed to the control.
-    for p in 80 443 8443; do ufw allow "$p/tcp" comment 'bitstream edge' >/dev/null; done
-    [ "$FIREWALL" = on ] && ! ufw status | grep -q "Status: active" && ufw --force enable >/dev/null
-  fi
-  sleep 2
-  log "bs-edge $(systemctl is-active bs-edge 2>/dev/null || true). It shows up in the panel (Panel proxies) within 10 seconds."
-  echo "   Point nothing at this server by hand: the panel puts it in the panel DNS record (proxied) when it is online."
-}
-if [ "$ROLE" = edge ]; then install_edge; exit 0; fi
-
-# --- base: packages, user, directories --------------------------------------------
-
-apt_install ca-certificates curl jq xz-utils tar iproute2 procps
-[ "$FIREWALL" != off ] && apt_install ufw
-
-# One system user per service (bs-control, bs-node, bs-license), so an
-# ffmpeg exploit on the node cannot read the control master key or the
-# license admin key. The shared group "bitstream" only lets them enter etc/ and
-# data/ and write logs/; each data dir and env file belongs to its service.
-if ! getent group bitstream >/dev/null; then groupadd --system bitstream; fi
-svc_user() {
-  local u=$1
-  if ! id "$u" >/dev/null 2>&1; then
-    log "creating system user $u"
-    useradd --system --home-dir "$PREFIX" --no-create-home --shell /usr/sbin/nologin --user-group "$u"
-  fi
-  usermod -a -G bitstream "$u"
-}
-has_role control && svc_user bs-control
-has_role node    && svc_user bs-node
-has_role license && svc_user bs-license
-install -d -m 0755 "$PREFIX" "$PREFIX/bin" "$PREFIX/ffmpeg"
+usermod -a -G bitstream bs-control
+install -d -m 0755 "$PREFIX/bin"
 install -d -m 0750 -o root -g bitstream "$PREFIX/etc" "$PREFIX/data"
 install -d -m 1770 -o root -g bitstream "$PREFIX/logs"
-touch "$SECRETS" && chmod 0600 "$SECRETS"
-# chown -R also migrates installs from before the split (one "bitstream" user).
-svc_dir() { install -d -m 0700 -o "$1" -g "$1" "${@:2}"; chown -R "$1:$1" "$2"; }
-has_role control && svc_dir bs-control "$PREFIX/data/control"
-has_role node    && svc_dir bs-node "$PREFIX/data/node" "$PREFIX/data/node/work"
-# VOD and archive dirs: node_dirs, once node.env is written.
-# Tuning requests: bs-node writes request.json, the root helper
-# (bs-node-tune.service) answers with result.json. Root owns the directory
-# (bs-node cannot swap it for a symlink) and the sticky bit stops bs-node
-# from replacing the helper's result.
-has_role node    && install -d -m 1770 -o root -g bs-node "$PREFIX/data/tune"
-has_role license && svc_dir bs-license "$PREFIX/data/license"
-# Role both: the setup wizard ("Use this server") leaves a one-time join
-# token here for the bs-node on this host. Only the two service users get
-# in; setgid makes the token file readable by the bs-node group.
-JOIN_FILE=""
-if [ "$ROLE" = both ]; then
-  install -d -m 2770 -o bs-control -g bs-node "$PREFIX/data/join"
-  JOIN_FILE=$PREFIX/data/join/local.token
+install -d -m 0700 -o bs-control -g bs-control "$PREFIX/data/control"
+for b in bs-control bs-setupd; do install -m 0755 "$D/bin/$b" "$PREFIX/bin/$b"; done
+rm -rf "$PREFIX/web"; cp -r "$D/web" "$PREFIX/web"
+
+# No database yet: bs-control starts in setup mode and serves only the wizard.
+f=$PREFIX/etc/control.env
+if [ ! -f "$f" ]; then
+  cat >"$f" <<EOF
+BS_SETUP_MODE=1
+BS_DATA_DIR=$PREFIX/data/control
+BS_HTTP_LISTEN=:8080
+BS_HTTP_SPA_DIR=$PREFIX/web
+EOF
 fi
+chown root:root "$f"; chmod 0600 "$f"
 
-# --- kernel tuning ------------------------------------------------------------------
+install -m 0644 "$D/deploy/systemd/bs-control.service" "$D/deploy/systemd/bs-setupd.service" /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable bs-setupd bs-control >/dev/null 2>&1
+systemctl restart bs-setupd bs-control
 
-# Nodes get a profile sized for their RAM, cores and link speed from the
-# bs-node tuning helper (tune_node, after the binary is installed); this
-# static file is for control-only hosts and the fallback when it fails.
-static_sysctl() {
-  # Why each line: a streaming box holds tens of thousands of long-lived TCP
-  # connections (viewers, upstream sources, relays). Defaults are sized for
-  # desktops: 4096 accept backlog, 64k fds, small socket buffers.
-  write_if_changed /etc/sysctl.d/90-bitstream.conf <<'EOF' && log "wrote /etc/sysctl.d/90-bitstream.conf" || true
-# Bitstream (deploy/install.sh). Remove this file to go back to defaults.
-# Accept queue for bursts of new viewers (zapping, app restarts).
-net.core.somaxconn = 65535
-net.ipv4.tcp_max_syn_backlog = 65535
-net.core.netdev_max_backlog = 65536
-# File handles: every viewer, source and ffmpeg pipe is one.
-fs.file-max = 2097152
-fs.nr_open = 2097152
-# Outgoing connections (sources, relays, proxy mode) need many local ports
-# and fast reuse of TIME_WAIT sockets; tw_reuse only affects outgoing ones.
-net.ipv4.ip_local_port_range = 1024 65535
-net.ipv4.tcp_tw_reuse = 1
-net.ipv4.tcp_fin_timeout = 15
-# Room for tens of thousands of closing connections (node restarts, HLS
-# reconnects). Nodes also get net.ipv4.tcp_mem sized to RAM from the helper.
-net.ipv4.tcp_max_orphans = 262144
-net.ipv4.tcp_max_tw_buckets = 262144
-# Bigger buffers for high bitrate streams over long distances.
-net.core.rmem_max = 16777216
-net.core.wmem_max = 16777216
-net.ipv4.tcp_rmem = 4096 131072 16777216
-net.ipv4.tcp_wmem = 4096 131072 16777216
-# Streams pause (ads, low motion); do not shrink the window after idle.
-net.ipv4.tcp_slow_start_after_idle = 0
-# Drop dead viewers in ~5 min instead of ~2 h.
-net.ipv4.tcp_keepalive_time = 120
-net.ipv4.tcp_keepalive_intvl = 30
-net.ipv4.tcp_keepalive_probes = 4
-# BBR + fq: steadier throughput to viewers on lossy last miles.
-net.core.default_qdisc = fq
-net.ipv4.tcp_congestion_control = bbr
-vm.swappiness = 10
-EOF
-  modprobe tcp_bbr 2>/dev/null || true
-  sysctl -q -p /etc/sysctl.d/90-bitstream.conf >/dev/null 2>&1 || warn "some sysctl keys were rejected by this kernel (see: sysctl -p /etc/sysctl.d/90-bitstream.conf)"
-}
-if [ "$DO_SYSCTL" = 1 ] && [ "$ROLE" != license ] && ! has_role node; then static_sysctl; fi
+# --- how to continue ------------------------------------------------------------------
 
-# Node: install the root helper units and apply the computed profile. Every
-# key and its range is checked by the helper (core/internal/node/tune);
-# `bs-node tune show` prints current and recommended values.
-tune_node() {
-  local u
-  for u in bs-node-tune.path bs-node-tune.service; do install -m 0644 "$SRC/deploy/systemd/$u" "/etc/systemd/system/$u"; done
-  systemctl daemon-reload
-  systemctl enable bs-node-tune.path bs-node-tune.service >/dev/null 2>&1 || true
-  systemctl start bs-node-tune.path >/dev/null 2>&1 || true
-  [ "$DO_SYSCTL" = 1 ] || return 0
-  modprobe tcp_bbr 2>/dev/null || true
-  local profile=""; [ "$PROXY" = 1 ] && profile=proxy
-  if [ -x "$PREFIX/bin/bs-node" ] && runuser -u bs-node -- "$PREFIX/bin/bs-node" tune request -dir "$PREFIX/data/tune" -profile "$profile" >/dev/null &&
-    systemctl start bs-node-tune.service; then
-    log "applied the node tuning profile ($(grep -c ' = ' /etc/sysctl.d/90-bitstream.conf 2>/dev/null || echo 0) keys in /etc/sysctl.d/90-bitstream.conf)"
-  else
-    warn "the tuning helper failed (journalctl -u bs-node-tune); using the static profile"
-    static_sysctl
-  fi
-}
-
-# --- PostgreSQL ------------------------------------------------------------------------
-
-PG_VER=""; PG_PORT=5432
-setup_postgres() {
-  if ! command -v pg_lsclusters >/dev/null || [ -z "$(pg_lsclusters -h 2>/dev/null)" ]; then
-    apt_install gnupg lsb-release
-    if ! apt-cache show postgresql-16 >/dev/null 2>&1; then
-      log "adding the PostgreSQL apt repository (PGDG) for version 16"
-      install -d /usr/share/postgresql-common/pgdg
-      curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
-      echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
-        >/etc/apt/sources.list.d/pgdg.list
-      APT_UPDATED=0
-    fi
-    apt_install postgresql-16
-  else
-    log "reusing existing PostgreSQL: $(pg_lsclusters -h | awk '{print $1"/"$2" port "$3" "$4}' | head -1)"
-  fi
-  PG_VER=$(pg_lsclusters -h | awk 'NR==1 {print $1}')
-  local cluster; cluster=$(pg_lsclusters -h | awk 'NR==1 {print $2}')
-  PG_PORT=$(pg_lsclusters -h | awk 'NR==1 {print $3}')
-  [ "${PG_VER%%.*}" -ge 14 ] || warn "PostgreSQL $PG_VER is older than tested (16)"
-
-  # Memory: Postgres shares the box with Redis, bs-control and often bs-node
-  # (ring buffers). shared_buffers 1/4 of RAM alone, 1/8 when a node runs here.
-  local div=4; has_role node && div=8; [ "$ROLE" = license ] && div=16
-  local sb ecs mwm wm
-  sb=$(clamp $((MEM_MB / div)) 64 4096)
-  ecs=$(clamp $((MEM_MB / 2)) 128 32768)
-  mwm=$(clamp $((MEM_MB / 16)) 32 1024)
-  wm=4; [ "$MEM_MB" -ge 4096 ] && wm=8; [ "$MEM_MB" -ge 16384 ] && wm=16
-  local conf=/etc/postgresql/$PG_VER/$cluster/conf.d/90-bitstream.conf
-  install -d "$(dirname "$conf")"
-  if write_if_changed "$conf" <<EOF
-# Bitstream (deploy/install.sh), sized for ${MEM_MB} MB RAM, role ${ROLE}.
-listen_addresses = 'localhost'
-max_connections = 100
-shared_buffers = ${sb}MB
-effective_cache_size = ${ecs}MB
-maintenance_work_mem = ${mwm}MB
-work_mem = ${wm}MB
-wal_compression = on
-max_wal_size = 1GB
-checkpoint_completion_target = 0.9
-random_page_cost = 1.1
-effective_io_concurrency = 200
-EOF
-  then
-    log "PostgreSQL tuned (shared_buffers ${sb}MB), restarting"
-    systemctl restart "postgresql@${PG_VER}-${cluster}"
-  fi
-  systemctl enable --now postgresql >/dev/null 2>&1 || true
-}
-
-# pg_ensure ROLE DB PASSWORD: idempotent role + database.
-pg_ensure() {
-  local r=$1 db=$2 pw=$3
-  psql_root() { runuser -u postgres -- psql -p "$PG_PORT" -v ON_ERROR_STOP=1 -qtA "$@"; }
-  if [ "$(psql_root -c "SELECT 1 FROM pg_roles WHERE rolname='$r'")" != 1 ]; then
-    psql_root -c "CREATE ROLE \"$r\" LOGIN"
-  fi
-  psql_root -c "ALTER ROLE \"$r\" WITH LOGIN PASSWORD '$pw'"
-  if [ "$(psql_root -c "SELECT 1 FROM pg_database WHERE datname='$db'")" != 1 ]; then
-    psql_root -c "CREATE DATABASE \"$db\" OWNER \"$r\" ENCODING 'UTF8' TEMPLATE template0"
-    log "created database $db"
-  fi
-}
-
-# --- Redis -------------------------------------------------------------------------------
-
-setup_redis() {
-  apt_install redis-server
-  local pw mm conf=/etc/redis/bitstream.conf
-  pw=$(secret REDIS_PASSWORD)
-  mm=$(clamp $((MEM_MB / 10)) 64 2048)
-  # Persistence decision: none. Redis only holds live state with TTLs
-  # (sessions, connection slots, rate limits, node stats); Postgres is the
-  # source of truth. After a Redis restart nodes re-report their sessions
-  # via heartbeat (docs/ARCHITECTURE.md), so RDB/AOF would only add disk I/O
-  # and fork latency. noeviction: silently evicting a connection slot would
-  # break line limits; better to fail loudly.
-  if write_if_changed "$conf" 0640 <<EOF
-# Bitstream (deploy/install.sh). Included at the end of redis.conf, so it wins.
-bind 127.0.0.1
-protected-mode yes
-port 6379
-requirepass ${pw}
-maxmemory ${mm}mb
-maxmemory-policy noeviction
-save ""
-appendonly no
-tcp-keepalive 60
-EOF
-  then
-    chown redis:redis "$conf"
-    grep -q "^include $conf" /etc/redis/redis.conf || printf '\ninclude %s\n' "$conf" >>/etc/redis/redis.conf
-    log "Redis configured (maxmemory ${mm}mb, no persistence), restarting"
-    systemctl restart redis-server
-  fi
-  systemctl enable --now redis-server >/dev/null 2>&1 || true
-}
-
-# --- ffmpeg builds (nodes) -----------------------------------------------------------------
-
-ffmpeg_install() {
-  local v=$1 dest=$PREFIX/ffmpeg/$1
-  if [ "$FFMPEG_FORCE" = 0 ] && [ -x "$dest/bin/ffmpeg" ] && "$dest/bin/ffmpeg" -hide_banner -version >/dev/null 2>&1; then
-    log "ffmpeg $v already installed ($("$dest/bin/ffmpeg" -hide_banner -version | head -1 | cut -d' ' -f3))"
-    return 0
-  fi
-  local entry url layout sum sumurl file
-  entry=$(jq -c --arg v "$v" --arg a "$ARCH" '.builds[] | select(.version == $v) | {layout, b: .[$a]}' "$MANIFEST")
-  [ -n "$entry" ] || die "ffmpeg $v is not in $MANIFEST"
-  layout=$(jq -r '.layout' <<<"$entry")
-  if [ "$layout" = source ]; then
-    # No prebuilt binary that works (see build-ffmpeg.sh); compile a lean copy-only build.
-    local srcver; srcver=$(jq -r --arg v "$v" '.builds[] | select(.version == $v) | .source_version' "$MANIFEST")
-    log "building ffmpeg $srcver from source (a few minutes)"
-    rm -rf "$dest.new"
-    bash "$SRC/deploy/ffmpeg/build-ffmpeg.sh" "$srcver" "$dest.new" >/dev/null || die "ffmpeg $v build failed"
-    rm -rf "$dest.old"; [ -d "$dest" ] && mv "$dest" "$dest.old"
-    mv "$dest.new" "$dest"; rm -rf "$dest.old"; chmod -R a+rX "$dest"
-    return 0
-  fi
-  url=$(jq -r '.b.url // empty' <<<"$entry")
-  sum=$(jq -r '.b.sha256 // empty' <<<"$entry"); sumurl=$(jq -r '.b.sha256_url // empty' <<<"$entry")
-  [ -n "$url" ] || die "ffmpeg $v has no $ARCH build in the manifest"
-  file=$(basename "$url")
-  log "downloading ffmpeg $v ($file)"
-  curl -fL --retry 3 -sS -o "$TMP/$file" "$url"
-  if [ -z "$sum" ] && [ -n "$sumurl" ]; then
-    sum=$(curl -fsSL --retry 3 "$sumurl" | awk -v f="$file" '$2 == f || $2 == "*"f {print $1}')
-  fi
-  if [ -n "$sum" ]; then
-    echo "$sum  $TMP/$file" | sha256sum -c --quiet - || die "checksum mismatch for $file"
-  else
-    warn "no checksum published for $file; installed unverified"
-  fi
-  local x="$TMP/ff-$v"; rm -rf "$x"; mkdir -p "$x"
-  tar -xJf "$TMP/$file" -C "$x" --strip-components=1
-  if [ "$layout" = flat ]; then mkdir -p "$x/bin"; mv "$x/ffmpeg" "$x/ffprobe" "$x/bin/"; fi
-  "$x/bin/ffmpeg" -hide_banner -version >/dev/null || die "ffmpeg $v does not run on this host"
-  # Swap in place so a running node never sees a half-extracted build.
-  rm -rf "$dest.new" "$dest.old"; mv "$x" "$dest.new"
-  [ -d "$dest" ] && mv "$dest" "$dest.old"
-  mv "$dest.new" "$dest"; rm -rf "$dest.old" "$TMP/$file"
-  chmod -R a+rX "$dest"
-}
-
-setup_ffmpeg() {
-  local list=$FFMPEG_LIST
-  [ "$list" = none ] && { log "skipping ffmpeg (--ffmpeg none)"; return; }
-  [ -z "$list" ] && list=$(jq -r '.default | join(",")' "$MANIFEST")
-  [ "$list" = all ] && list=$(jq -r '[.builds[].version] | join(",")' "$MANIFEST")
-  local v
-  for v in ${list//,/ }; do ffmpeg_install "$v"; done
-  # Builds already on disk but not requested are kept (node reports them all).
-  log "ffmpeg builds on this host: $(cd "$PREFIX/ffmpeg" && ls -d */ 2>/dev/null | tr -d / | tr '\n' ' ')"
-}
-
-# --- configs --------------------------------------------------------------------------------
-
-setup_control_env() {
-  local f=$PREFIX/etc/control.env pw rpw
-  pw=$(secret PG_CONTROL_PASSWORD); rpw=$(secret REDIS_PASSWORD)
-  [ -n "$DB_URL" ] || pg_ensure bitstream bitstream "$pw"
-  env_set "$f" BS_DATA_DIR "$PREFIX/data/control"
-  env_set "$f" BS_HTTP_LISTEN ":8080"
-  env_set "$f" BS_NODE_API_LISTEN ":8443"
-  [ -n "$(env_get "$f" BS_NODE_API_PUBLIC_URL)" ] || env_set "$f" BS_NODE_API_PUBLIC_URL "https://${PUBLIC_HOST}:8443"
-  [ -n "$(env_get "$f" BS_NODE_API_HOSTS)" ] || env_set "$f" BS_NODE_API_HOSTS "$PUBLIC_HOST"
-  if [ -n "$DB_URL" ]; then
-    env_set "$f" BS_DATABASE_URL "$DB_URL"
-    env_set "$f" BS_DATABASE_DIRECT_URL "$DB_DIRECT_URL"
-    env_set "$f" BS_DATABASE_CA_FILE "$DB_CA"
-    [ "$PGBOUNCER" = 1 ] && env_set "$f" BS_DATABASE_EXEC_MODE cache_describe || env_set "$f" BS_DATABASE_EXEC_MODE ""
-  elif [ -z "$(env_get "$f" BS_DATABASE_URL)" ] || env_get "$f" BS_DATABASE_URL | grep -q '@127.0.0.1:'; then
-    env_set "$f" BS_DATABASE_URL "postgres://bitstream:${pw}@127.0.0.1:${PG_PORT}/bitstream?sslmode=disable"
-  fi
-  if [ -n "$REDIS_ADDR" ]; then
-    env_set "$f" BS_REDIS_ADDR "$REDIS_ADDR"
-    env_set "$f" BS_REDIS_USERNAME "$REDIS_USER"
-    env_set "$f" BS_REDIS_PASSWORD "$REDIS_PASSWORD"
-    [ "$REDIS_TLS" = 1 ] && env_set "$f" BS_REDIS_TLS true || env_set "$f" BS_REDIS_TLS false
-    env_set "$f" BS_REDIS_CA_FILE "$REDIS_CA"
-  elif [ -z "$(env_get "$f" BS_REDIS_ADDR)" ] || [ "$(env_get "$f" BS_REDIS_ADDR)" = "127.0.0.1:6379" ]; then
-    env_set "$f" BS_REDIS_ADDR "127.0.0.1:6379"
-    env_set "$f" BS_REDIS_PASSWORD "$rpw"
-  fi
-  [ -n "$SPA_ORIGINS" ] && env_set "$f" BS_HTTP_SPA_ORIGINS "$SPA_ORIGINS"
-  [ -d "$PREFIX/web" ] && env_set "$f" BS_HTTP_SPA_DIR "$PREFIX/web"
-  if [ -n "$JOIN_FILE" ]; then env_set "$f" BS_NODE_API_LOCAL_JOIN_FILE "$JOIN_FILE"; fi
-  fetch_geoip "$f"
-  # Holds DSNs and passwords: root only. systemd reads it before dropping to bs-control.
-  chown root:root "$f"; chmod 0600 "$f"
-}
-
-# check_control_deps: bs-control -check against the written config, before the
-# service starts. Stops on a failed connection, warns on slow ones.
-check_control_deps() {
-  local out
-  if ! out=$(set -a; . "$PREFIX/etc/control.env"; set +a; runuser -u bs-control -- "$PREFIX/bin/bs-control" -check 2>&1); then
-    printf '%s\n' "$out" >&2
-    die "bs-control cannot reach its database or Redis (see above). Fix the URL, the password or the firewall and run the installer again."
-  fi
-  log "database and Redis reachable: $(printf '%s' "$out" | jq -c '{pg: .postgres.version, pg_ms: .postgres.latency_ms, pg_tls: .postgres.tls, redis_ms: .redis.latency_ms}' 2>/dev/null)"
-  printf '%s' "$out" | jq -e '.postgres.slow' >/dev/null 2>&1 && warn "PostgreSQL is more than 20 ms away: the panel will feel slow. Put it in the same region."
-  printf '%s' "$out" | jq -e '.redis.slow' >/dev/null 2>&1 && warn "Redis is more than 5 ms away: every viewer waits for it when a stream opens. Local Redis is recommended."
-  return 0
-}
-
-# Free DB-IP Lite databases (CC BY 4.0) so flags and country rules work from day one. MaxMind
-# files are never shipped. Not fatal: offline installs get them from the panel's weekly update.
-fetch_geoip() {
-  local f=$1 dir=$PREFIX/data/control/geoip kind m ok
-  mkdir -p "$dir"
-  for kind in country asn; do
-    [ -s "$dir/$kind.mmdb" ] && continue
-    ok=0
-    # This month's file appears in the first days of the month; fall back to last month.
-    for m in "$(date -u +%Y-%m)" "$(date -u -d "$(date -u +%Y-%m-01) -1 month" +%Y-%m)"; do
-      if curl -fsSL --retry 2 --max-time 300 -o "$TMP/$kind.mmdb.gz" "https://download.db-ip.com/free/dbip-$kind-lite-$m.mmdb.gz" && gunzip -f "$TMP/$kind.mmdb.gz"; then
-        install -m 0644 "$TMP/$kind.mmdb" "$dir/$kind.mmdb.new" && mv -f "$dir/$kind.mmdb.new" "$dir/$kind.mmdb"
-        ok=1; break
-      fi
-    done
-    if [ "$ok" = 1 ]; then log "GeoIP $kind database installed (DB-IP Lite, $m)"
-    else warn "GeoIP $kind database not downloaded; the panel tries again on its own (Settings, IP location)"; fi
-  done
-  chown -R bs-control:bs-control "$dir"
-  env_set "$f" BS_GEOIP_COUNTRY_DB "$dir/country.mmdb"
-  env_set "$f" BS_GEOIP_ASN_DB "$dir/asn.mmdb"
-}
-
-setup_node_env() {
-  local f=$PREFIX/etc/node.env
-  env_set "$f" BS_LISTEN ":8090"
-  env_set "$f" BS_STATE_DIR "$PREFIX/data/node"
-  env_set "$f" BS_WORK_DIR "$PREFIX/data/node/work"
-  # The unit is ProtectSystem=strict: the built-in /var/lib default is read-only.
-  [ -n "$(env_get "$f" BS_ARCHIVE_DIR)" ] || env_set "$f" BS_ARCHIVE_DIR "$PREFIX/data/node/archive"
-  env_set "$f" BS_FFMPEG_GLOBS "$PREFIX/ffmpeg/*/bin/ffmpeg"
-  if [ -n "$CONTROL_URL" ]; then env_set "$f" BS_CONTROL_URL "$CONTROL_URL"
-  elif [ "$ROLE" = both ] && [ -z "$(env_get "$f" BS_CONTROL_URL)" ]; then env_set "$f" BS_CONTROL_URL "https://127.0.0.1:8443"; fi
-  [ -n "$JOIN_TOKEN" ] && env_set "$f" BS_JOIN_TOKEN "$JOIN_TOKEN"
-  # HTTPS for viewers: the control pushes certificates over the node channel.
-  [ -n "$(env_get "$f" BS_LISTEN_TLS)" ] || env_set "$f" BS_LISTEN_TLS ":8091"
-  env_set "$f" BS_TUNE_DIR "$PREFIX/data/tune"
-  [ -n "$NODE_DOMAIN" ] && env_set "$f" BS_PUBLIC_HOST "$NODE_DOMAIN"
-  if [ -n "$JOIN_FILE" ]; then env_set "$f" BS_JOIN_TOKEN_FILE "$JOIN_FILE"; fi
-  chown root:bs-node "$f"; chmod 0640 "$f"
-}
-
-# Folders bs-node writes besides data/node, logs, join and tune (already in
-# the unit): vod_dir (VOD download/reprocess jobs) and archive_dir (TV
-# archive, read back by timeshift). media_roots are only read. A proxy runs
-# no ffmpeg jobs, so it gets neither. Only the folder itself is chowned:
-# admins may keep their own files inside. NODE_RW goes into the unit.
-NODE_RW=()
-node_dirs() {
-  [ "$PROXY" = 1 ] && return
-  local f=$PREFIX/etc/node.env vod arc d
-  vod=$(env_get "$f" BS_VOD_DIR); vod=${vod:-/opt/bitstream/media/vod} # config.Defaults
-  arc=$(env_get "$f" BS_ARCHIVE_DIR)
-  install -d -m 0755 "$PREFIX/media"
-  for d in "$vod" "$arc"; do
-    [ -n "$d" ] || continue
-    install -d -m 0750 -o bs-node -g bs-node "$d"
-    NODE_RW+=("$d")
-  done
-}
-
-setup_license_env() {
-  local f=$PREFIX/etc/license.env pw
-  pw=$(secret PG_LICENSE_PASSWORD)
-  pg_ensure bitstream_license bitstream_license "$pw"
-  env_set "$f" BS_LICENSE_LISTEN ":8070"
-  env_set "$f" BS_LICENSE_DATA_DIR "$PREFIX/data/license"
-  env_set "$f" BS_LICENSE_DATABASE_URL "postgres://bitstream_license:${pw}@127.0.0.1:${PG_PORT}/bitstream_license?sslmode=disable"
-  chown root:bs-license "$f"; chmod 0640 "$f"
-}
-
-# --- binaries and services ----------------------------------------------------------------------
-
-STARTED=()
-install_service() {
-  local name=$1 bin=bs-$1
-  if [ "$SKIP_BINARIES" = 0 ]; then
-    if [ -f "$BIN_DIR/$bin" ]; then
-      install -m 0755 "$BIN_DIR/$bin" "$PREFIX/bin/$bin.new" && mv -f "$PREFIX/bin/$bin.new" "$PREFIX/bin/$bin"
-      log "installed $bin ($(sha256sum "$PREFIX/bin/$bin" | cut -c1-12))"
-    else
-      warn "$BIN_DIR/$bin not found; $bin not installed"
-    fi
-  fi
-  install -m 0644 "$SRC/deploy/systemd/$bin.service" "/etc/systemd/system/$bin.service"
-  if [ "$name" = node ]; then
-    # Custom vod_dir or archive_dir go into the unit's own ReadWritePaths. The
-    # unit is copied fresh each run, so this stays idempotent.
-    local d
-    for d in "${NODE_RW[@]}"; do
-      grep -Eq "^ReadWritePaths=.*[ =-]$d( |\$)" "/etc/systemd/system/$bin.service" ||
-        sed -i "s|^ReadWritePaths=.*|& -$d|" "/etc/systemd/system/$bin.service"
-    done
-    # Hand-made drop-in from the r20261129e release, now in the unit.
-    rm -f "/etc/systemd/system/$bin.service.d/vod-dir.conf"
-  fi
-  if [ -n "$MEMORY_MAX" ] && [ "$name" != license ]; then
-    install -d "/etc/systemd/system/$bin.service.d"
-    printf '[Service]\nMemoryMax=%s\n' "$MEMORY_MAX" >"/etc/systemd/system/$bin.service.d/memory.conf"
-  fi
-  systemctl daemon-reload
-  if [ ! -x "$PREFIX/bin/$bin" ]; then
-    warn "$bin is not in $PREFIX/bin; unit installed but not started"
-    return
-  fi
-  # A token file (role both) is fine: the node waits for the setup wizard.
-  if [ "$name" = node ] && [ -z "$(env_get "$PREFIX/etc/node.env" BS_JOIN_TOKEN)" ] && [ -z "$(env_get "$PREFIX/etc/node.env" BS_JOIN_TOKEN_FILE)" ] &&
-    [ -z "$(ls -A "$PREFIX/data/node" 2>/dev/null | grep -v '^work$')" ]; then
-    # Not enabled: without a token it would crash-loop on every boot.
-    systemctl disable "$bin" >/dev/null 2>&1 || true
-    warn "bs-node is installed but has no join token yet. Create one in the panel (Servers > Add), then run: $0 --node --join <token> --control <url>"
-    return
-  fi
-  [ "$name" = control ] && check_control_deps
-  systemctl enable "$bin" >/dev/null 2>&1
-  systemctl restart "$bin"
-  STARTED+=("$bin")
-}
-
-install_web() {
-  [ "$SKIP_BINARIES" = 1 ] && return
-  local web=""
-  for d in "$SRC/web/dist" "$SRC/web"; do if [ -f "$d/index.html" ]; then web=$d; break; fi; done
-  [ -n "$web" ] || return 0
-  rm -rf "$PREFIX/web.new"; cp -r "$web" "$PREFIX/web.new"
-  rm -rf "$PREFIX/web"; mv "$PREFIX/web.new" "$PREFIX/web"; chmod -R a+rX "$PREFIX/web"
-  log "installed web SPA to $PREFIX/web"
-}
-
-# The panel installs nodes and proxies over SSH (Servers > Add > Install
-# over SSH) by uploading this copy: the installer of this exact version and
-# bs-node, never a URL. Kept root owned and read only for bs-control.
-install_node_bundle() {
-  [ "$SKIP_BINARIES" = 1 ] && return
-  [ -x "$BIN_DIR/bs-node" ] || { warn "no bs-node in $BIN_DIR: installing nodes from the panel over SSH will not be available"; return 0; }
-  local r="$PREFIX/release"
-  rm -rf "$r.new"; install -d -m 0755 "$r.new/bin" "$r.new/deploy"
-  install -m 0755 "$BIN_DIR/bs-node" "$r.new/bin/bs-node"
-  [ -x "$BIN_DIR/bs-edge" ] && install -m 0755 "$BIN_DIR/bs-edge" "$r.new/bin/bs-edge" # panel proxies over SSH
-  install -m 0755 "$SRC/deploy/install.sh" "$r.new/deploy/install.sh"
-  install -m 0644 "$SRC/deploy/ffmpeg-manifest.json" "$r.new/deploy/ffmpeg-manifest.json"
-  cp -r "$SRC/deploy/systemd" "$r.new/deploy/systemd"
-  [ -f "$SRC/VERSION" ] && install -m 0644 "$SRC/VERSION" "$r.new/VERSION"
-  chmod -R a+rX,go-w "$r.new"
-  rm -rf "$r"; mv "$r.new" "$r"
-  log "kept the node installer in $r (for installs from the panel)"
-}
-
-# The panel lockdown ("accept only from panel proxies") drives ufw through
-# bs-lockdown: every minute it reads the allowlist bs-control writes and
-# closes the public ports to all but the proxies, the direct nodes and the
-# database. If the panel rolls its lockdown back, the next run opens them.
-install_lockdown() {
-  [ "$FIREWALL" = off ] && return
-  install -m 0755 "$SRC/deploy/bs-lockdown.sh" "$PREFIX/bin/bs-lockdown"
-  install -m 0644 "$SRC/deploy/systemd/bs-lockdown.service" "$SRC/deploy/systemd/bs-lockdown.timer" /etc/systemd/system/
-  systemctl daemon-reload
-  systemctl enable --now bs-lockdown.timer >/dev/null 2>&1 || warn "bs-lockdown.timer not started"
-}
-
-# --- firewall ----------------------------------------------------------------------------------------
-
-setup_firewall() {
-  [ "$FIREWALL" = off ] && return
-  # SSH first, on every port sshd listens on, so enabling ufw never locks us out.
-  local p ports
-  ports=$( (sshd -T 2>/dev/null | awk '$1 == "port" {print $2}'; echo 22) | sort -u)
-  for p in $ports; do ufw allow "$p/tcp" comment 'ssh' >/dev/null; done
-  if has_role control; then
-    for p in 80 443 8080 8443; do ufw allow "$p/tcp" comment 'bitstream control' >/dev/null; done
-  fi
-  if has_role node; then
-    # 8090 HTTP and 8091 HTTPS for viewers, 80 for ACME http-01 on a lone node.
-    # Extra ports set later in the panel need: ufw allow <port>/tcp
-    for p in 80 8090 8091; do ufw allow "$p/tcp" comment 'bitstream node' >/dev/null; done
-  fi
-  has_role license && ufw allow 8070/tcp comment 'bitstream license' >/dev/null
-  if [ "$FIREWALL" = on ] && ! ufw status | grep -q "Status: active"; then
-    ufw --force enable >/dev/null
-    log "ufw enabled (ssh ports: $(echo $ports))"
-  else
-    log "ufw rules added ($(ufw status | head -1))"
-  fi
-}
-
-# --- run ---------------------------------------------------------------------------------------------------
-
-# Web first: setup_control_env sets BS_HTTP_SPA_DIR only when $PREFIX/web exists.
-has_role control && install_web
-has_role control && install_node_bundle
-has_role control && install_lockdown
-if has_role license || { has_role control && [ -z "$DB_URL" ]; }; then setup_postgres; fi
-if has_role control; then [ -n "$REDIS_ADDR" ] || setup_redis; setup_control_env; fi
-if has_role license; then setup_license_env; fi
-if has_role node; then setup_ffmpeg; setup_node_env; node_dirs; fi
-has_role license && install_service license
-has_role control && install_service control
-has_role node && install_service node
-has_role node && tune_node
-setup_firewall
-
-# --- summary ---------------------------------------------------------------------------------------------
-
-sleep 2
+for _ in $(seq 1 30); do [ -s "$PREFIX/data/control/setup.code" ] && break; sleep 1; done
+host=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1;i<NF;i++) if ($i=="src") {print $(i+1); exit}}')
+host=${host:-$(hostname -f)}
 echo
-log "done. Installed under $PREFIX (configs in $PREFIX/etc, data in $PREFIX/data)"
-for s in "${STARTED[@]}"; do
-  printf '   %-12s %s\n' "$s" "$(systemctl is-active "$s" 2>/dev/null || true)"
-done
-if has_role control; then
-  echo
-  # HTTPS when control serves TLS (http.tls_listen); else warn, because the
-  # setup code and the admin password would cross the network in clear text.
-  tls=$(env_get "$PREFIX/etc/control.env" BS_HTTP_TLS_LISTEN)
-  if [ -n "$tls" ]; then
-    port=${tls##*:}; [ "$port" = 443 ] && panel="https://${PUBLIC_HOST}" || panel="https://${PUBLIC_HOST}:${port}"
-  else
-    panel="http://${PUBLIC_HOST}:8080"
-  fi
-  if [ -f "$PREFIX/data/control/setup.code" ]; then
-    echo "   Open the setup wizard:  ${panel}/setup"
-    echo "   One-time setup code:    $(cat "$PREFIX/data/control/setup.code")"
-    echo "   Have a Cloudflare API token ready (Zone:Zone:Read and Zone:DNS:Edit on your domain): the wizard needs it."
-    echo "   Create it at https://dash.cloudflare.com/profile/api-tokens"
-  else
-    echo "   Panel:  ${panel}/"
-  fi
-  if [ -z "$tls" ]; then
-    warn "the panel has no HTTPS yet: passwords travel in clear text over http://. Until a certificate is set up, open it through an SSH tunnel:"
-    echo "     ssh -L 8080:127.0.0.1:8080 root@${PUBLIC_HOST}   then   http://127.0.0.1:8080/setup (no setup code needed on loopback)"
-  fi
+log "Bitstream $VERSION is installed. Finish in the panel:"
+echo "   Open:        http://${host}:8080/setup"
+if [ -s "$PREFIX/data/control/setup.code" ]; then
+  echo "   Setup code:  $(cat "$PREFIX/data/control/setup.code")"
+else
+  warn "the panel did not start yet. See: journalctl -u bs-control -n 50"
 fi
-if has_role license; then
-  echo
-  echo "   License API:    http://${PUBLIC_HOST}:8070  (admin key: $PREFIX/data/license/admin.key)"
-  echo "   Put HTTPS in front of it, then build panels with BS_LICENSE_URL=https://<that address> deploy/build.sh."
-fi
+echo "   The wizard installs the database, protects the server and teaches you the panel."
+echo "   Get your free license key first: https://bitstreamott.com/get-license"
+echo
+echo "   The panel has no HTTPS yet. For a safer setup, open it through an SSH tunnel:"
+echo "     ssh -L 8080:127.0.0.1:8080 root@${host}   then   http://127.0.0.1:8080/setup (no code needed)"

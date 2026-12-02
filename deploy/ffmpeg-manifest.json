@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "comment": "ffmpeg static builds for bs-node. install.sh puts each at /opt/bitstream/ffmpeg/<version>/bin/{ffmpeg,ffprobe}. sha256 pins a pinned build; sha256_url is the release checksum list (used for 'latest' builds, which change daily). layout 'source' means compiled at install time with deploy/ffmpeg/build-ffmpeg.sh, 'flat' means the binaries sit at the archive root (johnvansickle), 'bin' means <dir>/bin (BtbN).",
+  "comment": "ffmpeg static builds for bs-node. bs-provision.sh puts each at /opt/bitstream/ffmpeg/<version>/bin/{ffmpeg,ffprobe}. sha256 pins a pinned build; sha256_url is the release checksum list (used for 'latest' builds, which change daily). layout 'source' means compiled at install time with deploy/ffmpeg/build-ffmpeg.sh, 'flat' means the binaries sit at the archive root (johnvansickle), 'bin' means <dir>/bin (BtbN).",
   "default": ["8.1", "latest"],
   "builds": [
     {

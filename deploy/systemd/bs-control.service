@@ -44,7 +44,7 @@ LockPersonality=yes
 SystemCallArchitectures=native
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 UMask=0027
-# MemoryMax: set with install.sh --memory-max (drop-in in bs-control.service.d/).
+# MemoryMax: set with bs-provision.sh --memory-max (drop-in in bs-control.service.d/).
 
 [Install]
 WantedBy=multi-user.target
