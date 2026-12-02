@@ -87,6 +87,7 @@ configuração e a página do servidor rodam um teste na máquina (CPU, memória
 teste de velocidade) e mostram quantos espectadores e canais ela aguenta. Esse número vira o limite de
 espectadores do servidor. Quando o painel, o PostgreSQL e o Redis rodam no mesmo servidor, a memória deles
 é reservada antes. O disco para filmes e para o arquivo de TV não entra na conta.
+Ao chegar a 80 % desse limite de espectadores, ou do upload medido, o painel avisa. Ele nunca recusa espectadores nem canais.
 
 ## O que já funciona
 

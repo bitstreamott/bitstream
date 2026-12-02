@@ -88,6 +88,7 @@ On a small VPS memory runs out first, mostly from channels. The setup wizard and
 on the server (CPU, memory, disk, network card and a speed test) and show how many viewers and channels it
 can take. That number becomes the server's viewer limit. When the panel, PostgreSQL and Redis run on the same
 server, their memory is set aside first. Disk for movies and the TV archive is not counted.
+At 80 % of that viewer limit, or of the measured upload, the panel warns you. It never refuses viewers or channels.
 
 ## What works today
 

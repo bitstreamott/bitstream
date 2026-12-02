@@ -87,6 +87,7 @@ y la página del servidor hacen una prueba en la máquina (CPU, memoria, disco, 
 de velocidad) y muestran cuántos espectadores y canales aguanta. Ese número pasa a ser el límite de
 espectadores del servidor. Cuando el panel, PostgreSQL y Redis corren en el mismo servidor, su memoria se
 reserva antes. El disco para películas y el archivo de TV no se cuenta.
+Al llegar al 80 % de ese límite de espectadores, o de la subida medida, el panel avisa. Nunca rechaza espectadores ni canales.
 
 ## Lo que ya funciona
 
