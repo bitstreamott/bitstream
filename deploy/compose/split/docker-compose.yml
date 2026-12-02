@@ -34,7 +34,6 @@ x-control: &control
     BS_NODE_API_HOSTS: lb
     BS_NODE_API_PUBLIC_URL: https://lb:8443
     BS_SETUP_SKIP_CLOUDFLARE: "1"
-    BS_LICENSE_SKIP: "1"
   depends_on:
     postgres: {condition: service_healthy}
     redis: {condition: service_started}
