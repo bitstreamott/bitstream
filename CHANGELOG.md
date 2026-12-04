@@ -3,6 +3,53 @@
 Notable changes to the Bitstream releases. Versions follow the tags in
 bitstreamott/core, published as Releases here.
 
+## v0.0.3 (2026-12-04)
+
+Changes since v0.0.2.
+
+### Panel and servers
+
+**New**
+
+- dashboard: Warn at 80 % of a server's viewer limit or measured upload
+- capacity: Port speed of the plan, memory over CPU, panel reserve, 1 Gb/s when unknown
+- security: Database access by single IP, peer login, Redis password, panel only by domain, emergency access, panel on 4580
+
+**Fixed**
+
+- release: Pack bs-provision.sh in bitstream-deploy.tar.gz, the setup wizard runs it
+
+### Web panel
+
+**New**
+
+- dashboard: Warnings at 80 % of a server's viewers or upload ([f321f9c](https://github.com/bitstreamott/web/commit/f321f9c7f7f4dcb3c9fc3cd8de6762d904446278))
+- capacity: Port speed of the plan, estimate notice, disk free of total; open in English ([b25d116](https://github.com/bitstreamott/web/commit/b25d116a54d5f1fe2fa7c16531986d643772f416))
+- security: Database and Redis page, panel only by domain, dev proxy on 4580 ([eb5ffe8](https://github.com/bitstreamott/web/commit/eb5ffe893e7f041200b09aa375be75b413811714))
+
+### Installer
+
+**New**
+
+- install: Update system packages first, accept Ubuntu 26.04 (not tested yet) ([8e74e3f](https://github.com/bitstreamott/bitstream/commit/8e74e3fc73a7c8625ea512cb61e8532af9a06b94))
+- install: Show the system update, drop the tunnel tip, --port-mbps for nodes ([c5b9d87](https://github.com/bitstreamott/bitstream/commit/c5b9d8753b3c9caf4c5e303b0a2083b2a92018bb))
+- deploy: Bs-access for emergency panel access, panel on 4580, PostgreSQL on 12458 and peer login for new installs, restore bs-lockdown.sh ([c44b91d](https://github.com/bitstreamott/bitstream/commit/c44b91dc8d283645009ad5c4e641f2d607bdb628))
+
+### API contracts
+
+**New**
+
+- admin: Database and Redis security endpoints, panel only by domain setting ([2edb3d7](https://github.com/bitstreamott/spec/commit/2edb3d79aa29a8a6ee9430d11ac49403bd745422))
+
+**New**
+
+- nodes: Port speed of the hosting plan, disk total, capacity as an estimate ([d6e6ab8](https://github.com/bitstreamott/spec/commit/d6e6ab8bb29ac99e1ee0e2423c2c6f747b4cf244))
+
+**New**
+
+- dashboard: Warn when a server nears its viewer limit or upload ([e93a9c2](https://github.com/bitstreamott/spec/commit/e93a9c29bd4fb7d650e55fff62bbdd95b14a8fe4))
+
+
 ## v0.0.2 (2026-12-04)
 
 Changes since v0.0.1.
