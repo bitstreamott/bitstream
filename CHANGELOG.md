@@ -3,6 +3,35 @@
 Notable changes to the Bitstream releases. Versions follow the tags in
 bitstreamott/core, published as Releases here.
 
+## v0.1.1 (2026-12-04)
+
+Changes since v0.1.0.
+
+### Panel and servers
+
+**New**
+
+- Restart and reboot nodes, capacity counts real memory use and keeps free room, setup cleans old Cloudflare records, fix local database detection
+
+### Web panel
+
+**New**
+
+- Restart and reboot nodes, live setup console, domains confirmed after save, wizard text and Cloudflare cleanup, firewall step after Cloudflare ([c7f217b](https://github.com/bitstreamott/web/commit/c7f217b809cef4672a36b8da09c3bc7a84ab424e))
+
+### Installer
+
+**New**
+
+- deploy: Node reboot helper, install banner, fix local database port on later runs, quiet wizard output ([1e47380](https://github.com/bitstreamott/bitstream/commit/1e473808ca270352fda38a7f86a46832919e3d25))
+
+### API contracts
+
+**New**
+
+- admin: Restart and reboot nodes, Cloudflare records setup removes, real memory use in capacity and processes ([49fe601](https://github.com/bitstreamott/spec/commit/49fe6017ef45f86aeeec5c1ca09396ccb5594396))
+
+
 ## v0.1.0 (2026-12-04)
 
 Changes since v0.0.3.
