@@ -3,6 +3,35 @@
 Notable changes to the Bitstream releases. Versions follow the tags in
 bitstreamott/core, published as Releases here.
 
+## v0.1.0 (2026-12-04)
+
+Changes since v0.0.3.
+
+### Panel and servers
+
+**New**
+
+- control: One port pair 2082 and 2083 under the access code, Cloudflare only firewall, SSL Full (strict) and Global API Key, restart services and reboot from the panel
+
+### Web panel
+
+**New**
+
+- Panel under its access code, console for setup steps, restart services and reboot, Cloudflare Global API Key ([ef038ad](https://github.com/bitstreamott/web/commit/ef038ade464a530e52a7cee4eadc6c80a7e994a6))
+
+### Installer
+
+**New**
+
+- deploy: Ports 2082 and 2083, Cloudflare only firewall, fix control.env read on install, Global API Key ([e05b262](https://github.com/bitstreamott/bitstream/commit/e05b2625053e8cb9f9952aac791e83343bfbe77c))
+
+### API contracts
+
+**New**
+
+- admin: Host services and reboot, panel only by domain, Cloudflare Global API Key ([ce66c90](https://github.com/bitstreamott/spec/commit/ce66c9083d05ddf858cff24fa4b589aa1325d558))
+
+
 ## v0.0.3 (2026-12-04)
 
 Changes since v0.0.2.
