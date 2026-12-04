@@ -141,7 +141,7 @@ update Bitstream.
 
 ## Requirements
 
-- Ubuntu 22.04, Ubuntu 24.04 or Debian 12, on amd64 or arm64. Tested end to end on Ubuntu 24.04.
+- Ubuntu 22.04, Ubuntu 24.04 or Debian 12, on amd64 or arm64. Tested end to end on Ubuntu 24.04. Ubuntu 26.04 is accepted but not tested yet.
 - Root access and internet on the server.
 - A free license key from [bitstreamott.com/get-license](https://bitstreamott.com/get-license). One key works on one panel.
 - A domain on Cloudflare and an API token (Zone:Zone:Read and Zone:DNS:Edit) for the setup wizard.

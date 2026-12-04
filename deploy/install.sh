@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # Bitstream installer for Ubuntu 22.04 / 24.04 and Debian 12, amd64 or arm64.
+# Ubuntu 26.04 is accepted but not tested yet.
 #
 #   curl -fsSL https://raw.githubusercontent.com/bitstreamott/bitstream/main/deploy/install.sh | sudo bash
 #
 # It installs the panel and opens its setup wizard. Everything else (database,
 # Redis, streaming on this server, firewall, Cloudflare, more servers) is chosen
 # and installed from the wizard. On a server that is already installed it
-# upgrades Bitstream and changes nothing else.
+# upgrades Bitstream and changes no other Bitstream setting.
+#
+# Before anything else it updates the system packages (apt-get upgrade). It never
+# moves the server to a new Ubuntu or Debian release.
 #
 # Options:
 #   --version v1.2.0   install this release instead of the latest
@@ -51,6 +55,7 @@ INSTALLED=0
 [ -f "$PREFIX/etc/control.env" ] && grep -q '^BS_DATABASE_URL=.' "$PREFIX/etc/control.env" && INSTALLED=1
 
 if [ "$DRY_RUN" = 1 ]; then
+  echo "First: apt-get update and apt-get upgrade (system packages, same release)."
   echo "Release $VERSION for $ARCH:"
   for f in $ASSETS; do echo "  $BASE/$f"; done
   if [ "$INSTALLED" = 1 ]; then echo "This server is set up: the files above replace the installed ones, then the services restart."
@@ -62,10 +67,22 @@ fi
 . /etc/os-release
 case "${ID}:${VERSION_ID}" in
   ubuntu:22.04|ubuntu:24.04|debian:12) ;;
+  ubuntu:26.04) warn "Ubuntu 26.04 is not tested yet. For a server with real clients, use Ubuntu 24.04." ;;
   *) die "unsupported system ${PRETTY_NAME:-unknown}. Bitstream runs on Ubuntu 22.04, Ubuntu 24.04 or Debian 12." ;;
 esac
 case "$ARCH" in amd64|arm64) ;; *) die "unsupported architecture $ARCH (amd64 or arm64)" ;; esac
 command -v curl >/dev/null && command -v systemctl >/dev/null || die "curl and systemd are needed"
+
+# --- system update ----------------------------------------------------------------
+# Security fixes first. Only packages of this release: a release upgrade
+# (do-release-upgrade) can break a server and is left to the owner.
+
+log "updating system packages (this can take a few minutes)"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq || die "apt-get update failed. Check the server's internet and apt sources."
+apt-get -y -qq -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade >/dev/null ||
+  die "apt-get upgrade failed. Run it by hand to see why: apt-get upgrade"
+[ -f /var/run/reboot-required ] && warn "the update needs a reboot. Bitstream works now; reboot when it suits you."
 
 # --- download and check ----------------------------------------------------------
 

@@ -179,6 +179,7 @@ fi
 . /etc/os-release
 case "${ID}:${VERSION_ID}" in
   ubuntu:22.04|ubuntu:24.04|debian:12) ;;
+  ubuntu:26.04) warn "Ubuntu 26.04 is not tested yet" ;;
   *) [ "$FORCE_OS" = 1 ] || die "unsupported OS ${PRETTY_NAME:-unknown}; tested on Ubuntu 22.04/24.04 and Debian 12 (use --force-os to try)";;
 esac
 ARCH=$(dpkg --print-architecture)
