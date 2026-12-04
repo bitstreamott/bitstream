@@ -77,11 +77,12 @@ command -v curl >/dev/null && command -v systemctl >/dev/null || die "curl and s
 # Security fixes first. Only packages of this release: a release upgrade
 # (do-release-upgrade) can break a server and is left to the owner.
 
-log "updating system packages (this can take a few minutes)"
+log "updating the package list (apt-get update)"
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq || die "apt-get update failed. Check the server's internet and apt sources."
-apt-get -y -qq -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade >/dev/null ||
-  die "apt-get upgrade failed. Run it by hand to see why: apt-get upgrade"
+apt-get update || die "apt-get update failed. Check the server's internet and apt sources."
+log "updating system packages (apt-get upgrade, this can take a few minutes)"
+apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade ||
+  die "apt-get upgrade failed. See the messages above."
 [ -f /var/run/reboot-required ] && warn "the update needs a reboot. Bitstream works now; reboot when it suits you."
 
 # --- download and check ----------------------------------------------------------
@@ -176,5 +177,3 @@ fi
 echo "   The wizard installs the database, protects the server and teaches you the panel."
 echo "   Get your free license key first: https://bitstreamott.com/get-license"
 echo
-echo "   The panel has no HTTPS yet. For a safer setup, open it through an SSH tunnel:"
-echo "     ssh -L 8080:127.0.0.1:8080 root@${host}   then   http://127.0.0.1:8080/setup (no code needed)"

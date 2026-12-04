@@ -36,6 +36,7 @@ DRY_RUN=0
 MEMORY_MAX=""
 PUBLIC_HOST=""
 NODE_DOMAIN=""          # node: public domain viewers are sent to (--domain)
+PORT_MBPS=""            # node: port speed of the hosting plan, for the capacity test (--port-mbps)
 ASSUME_YES=0
 PROXY=0                 # --role proxy: a node without ffmpeg, tuned for many connections
 # External services (control). Empty = local Postgres / Redis installed here.
@@ -74,6 +75,7 @@ Options:
   --memory-max SIZE                   systemd MemoryMax for bs-control and bs-node (e.g. 2G)
   --public-host HOST                  public name or IP of this host (default: detected primary IP)
   --domain NAME                       node: its public domain (e.g. edge1.example.com); asked on a terminal
+  --port-mbps N                       node: port speed of the hosting plan in Mb/s, for the capacity test
   --db-url DSN                        control: external Postgres 14+ (sslmode=verify-full or require); default local
   --db-ca FILE                        CA bundle of the external Postgres (database.ca_file)
   --db-direct-url DSN                 direct Postgres URL for migrations and backups, when --db-url is a pooler
@@ -107,6 +109,7 @@ while [ $# -gt 0 ]; do
     --memory-max) MEMORY_MAX="${2:-}"; shift ;;
     --public-host) PUBLIC_HOST="${2:-}"; shift ;;
     --domain) NODE_DOMAIN="${2:-}"; shift ;;
+    --port-mbps) PORT_MBPS="${2:-}"; shift ;;
     --db-url) DB_URL="${2:-}"; shift ;;
     --db-direct-url) DB_DIRECT_URL="${2:-}"; shift ;;
     --db-ca) DB_CA="${2:-}"; shift ;;
@@ -240,6 +243,9 @@ if [ "$ROLE" = node ] && [ -n "$JOIN_TOKEN" ] && [ -z "$NODE_DOMAIN" ] && [ "$AS
   read -r NODE_DOMAIN </dev/tty || NODE_DOMAIN=""
 fi
 NODE_DOMAIN=$(printf '%s' "$NODE_DOMAIN" | tr 'A-Z' 'a-z' | sed 's/\.$//')
+case "$PORT_MBPS" in ""|[1-9]|[1-9][0-9]|[1-9][0-9][0-9]|[1-9][0-9][0-9][0-9]|[1-9][0-9][0-9][0-9][0-9]|[1-9][0-9][0-9][0-9][0-9][0-9]) ;;
+  *) die "--port-mbps must be a number of Mb/s, like 1000" ;;
+esac
 if [ -n "$NODE_DOMAIN" ] && ! printf '%s' "$NODE_DOMAIN" | grep -Eq '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$'; then
   die "--domain $NODE_DOMAIN is not a domain like edge1.example.com (no http://, no port)"
 fi
@@ -735,6 +741,7 @@ setup_node_env() {
   [ -n "$(env_get "$f" BS_LISTEN_TLS)" ] || env_set "$f" BS_LISTEN_TLS ":8091"
   env_set "$f" BS_TUNE_DIR "$PREFIX/data/tune"
   [ -n "$NODE_DOMAIN" ] && env_set "$f" BS_PUBLIC_HOST "$NODE_DOMAIN"
+  [ -n "$PORT_MBPS" ] && env_set "$f" BS_PORT_MBPS "$PORT_MBPS"
   if [ -n "$JOIN_FILE" ]; then env_set "$f" BS_JOIN_TOKEN_FILE "$JOIN_FILE"; fi
   chown root:bs-node "$f"; chmod 0640 "$f"
 }
