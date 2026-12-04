@@ -55,14 +55,14 @@ ejecutarlos en tus servidores.
 El panel responde a la petición de reproducción en cerca de 1 ms, y el servidor envía el primer byte en cerca de 90 ms.
 Cada espectador empieza en un fotograma clave, desde un pequeño búfer guardado en memoria.
 
-**Un servidor, 2 núcleos de CPU, prueba en loopback** (conexiones y CPU, no la tarjeta de red):
+**Cuántos espectadores aguanta un servidor**, a 3 Mb/s por espectador (un canal común):
 
-| Espectadores | 10.000 | 25.000 | 50.000 |
+| Tarjeta de red | 1 Gb/s | 10 Gb/s | 25 Gb/s |
 |---|---|---|---|
-| TS en vivo a 234 kb/s | 2,95 Gb/s | 7,20 Gb/s | 14,5 Gb/s |
-| Películas a 320 kb/s | 3,20 Gb/s | 8,08 Gb/s | 16,2 Gb/s |
-| Espectadores caídos o atrasados | 0 | 0 | 0 |
-| Memoria por espectador | 40 KB | 40 KB | 40 KB |
+| Espectadores, aproximadamente | 330 | 3.300 | 8.300 |
+
+La tarjeta de red se agota primero. En nuestra prueba en loopback, 2 núcleos de CPU enviaron 14,5 Gb/s de canales en vivo sin ningún espectador caído o atrasado.
+A 3 Mb/s, eso son unos 4.800 espectadores. Estos números son una estimación a partir de esa prueba. Una nueva prueba a 3 Mb/s los confirmará.
 
 **CPU frente a nginx**, 1.000 espectadores de películas a 5 Mb/s por HTTP: Bitstream usa **15 % de un núcleo por Gb/s**,
 igual que nginx, sin ninguna reconexión. Los canales en vivo bajaron de 62 % a **32 %** de un núcleo por Gb/s al
@@ -149,18 +149,16 @@ instalado para actualizar Bitstream.
 - Documentación: https://bitstreamott.github.io/docs/ ([tutorial de instalación](https://bitstreamott.github.io/docs/tutorials/install), en inglés)
 - Panel web (código abierto): https://github.com/bitstreamott/web
 - Contratos de la API: https://github.com/bitstreamott/spec
-- Ejemplos: `deploy/compose` (Docker Compose, imágenes en `ghcr.io/bitstreamott`) y `deploy/helm` (Kubernetes, solo el control).
 
 ## Cómo se hacen los releases
 
 Bitstream vive en cinco repositorios en [bitstreamott](https://github.com/bitstreamott):
-`bitstream` (este: instalador, ejemplos, releases), `web`, `docs`, `spec`
+`bitstream` (este: instalador, releases), `web`, `docs`, `spec`
 (públicos) y `core` (los servicios en Go, privado). Un release empieza con un
 tag en core. Su CI compila `bs-control`, `bs-node` y `bs-license` para
 linux-amd64 y linux-arm64, genera el panel desde un tag fijo de web, escribe
-el `SHA256SUMS` y publica todo como un Release aquí, además de las imágenes en
-`ghcr.io/bitstreamott/{control,node,license}`. Ningún binario se sube a
-ningún repositorio. Los cambios están en [CHANGELOG.md](CHANGELOG.md).
+el `SHA256SUMS` y publica todo como un Release aquí. Ningún binario se sube
+a ningún repositorio. Los cambios están en [CHANGELOG.md](CHANGELOG.md).
 
 ## Licencia
 

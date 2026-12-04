@@ -57,14 +57,14 @@ servers.
 The panel answers the play request in about 1 ms and the server sends the first byte in about 90 ms.
 Every viewer starts on a keyframe, from a short buffer kept in memory.
 
-**One server, 2 CPU cores, loopback test** (connections and CPU, not the network card):
+**How many viewers a server can take**, at 3 Mb/s per viewer (a typical channel):
 
-| Viewers | 10,000 | 25,000 | 50,000 |
+| Network card | 1 Gb/s | 10 Gb/s | 25 Gb/s |
 |---|---|---|---|
-| Live TS at 234 kb/s | 2.95 Gb/s | 7.20 Gb/s | 14.5 Gb/s |
-| Movies at 320 kb/s | 3.20 Gb/s | 8.08 Gb/s | 16.2 Gb/s |
-| Viewers dropped or behind | 0 | 0 | 0 |
-| Memory per viewer | 40 KB | 40 KB | 40 KB |
+| Viewers, about | 330 | 3,300 | 8,300 |
+
+The network card runs out first. In our loopback test, 2 CPU cores sent 14.5 Gb/s of live channels with no viewer dropped or behind.
+At 3 Mb/s that is about 4,800 viewers. These numbers are an estimate from that test. A new test at 3 Mb/s will confirm them.
 
 **CPU against nginx**, 1,000 viewers of movies at 5 Mb/s over HTTP: Bitstream uses **15 % of one core per Gb/s**,
 the same as nginx, with 0 reconnects. Live channels went from 62 % to **32 %** of one core per Gb/s after
@@ -151,18 +151,16 @@ update Bitstream.
 - Docs: https://bitstreamott.github.io/docs/ ([install tutorial](https://bitstreamott.github.io/docs/tutorials/install))
 - Web panel (open source): https://github.com/bitstreamott/web
 - API contracts: https://github.com/bitstreamott/spec
-- Examples: `deploy/compose` (Docker Compose, images on `ghcr.io/bitstreamott`) and `deploy/helm` (Kubernetes, control only).
 
 ## How releases are made
 
 Bitstream lives in five repositories under [bitstreamott](https://github.com/bitstreamott):
-`bitstream` (this one: installer, examples, releases), `web`, `docs`, `spec`
+`bitstream` (this one: installer, releases), `web`, `docs`, `spec`
 (public) and `core` (the Go services, private). A release starts with a tag
 in core. Its CI builds `bs-control`, `bs-node` and `bs-license` for
 linux-amd64 and linux-arm64, the panel from a pinned web tag, writes
-`SHA256SUMS` and publishes everything as a Release here, plus images on
-`ghcr.io/bitstreamott/{control,node,license}`. Binaries are never committed
-to any repository. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+`SHA256SUMS` and publishes everything as a Release here. Binaries are never
+committed to any repository. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

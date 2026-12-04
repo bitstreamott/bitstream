@@ -2,5 +2,4 @@ dist/
 bin/
 *.env
 !*.env.example
-deploy/compose/split/panel/
 .DS_Store
