@@ -37,6 +37,7 @@ MEMORY_MAX=""
 PUBLIC_HOST=""
 NODE_DOMAIN=""          # node: public domain viewers are sent to (--domain)
 PORT_MBPS=""            # node: port speed of the hosting plan, for the capacity test (--port-mbps)
+PG_PORT_OPT=""          # control: PostgreSQL port for a new local database (--pg-port)
 ASSUME_YES=0
 PROXY=0                 # --role proxy: a node without ffmpeg, tuned for many connections
 # External services (control). Empty = local Postgres / Redis installed here.
@@ -76,6 +77,7 @@ Options:
   --public-host HOST                  public name or IP of this host (default: detected primary IP)
   --domain NAME                       node: its public domain (e.g. edge1.example.com); asked on a terminal
   --port-mbps N                       node: port speed of the hosting plan in Mb/s, for the capacity test
+  --pg-port N                         control: PostgreSQL port of a new install (default 12458; a PostgreSQL already here keeps its port)
   --db-url DSN                        control: external Postgres 14+ (sslmode=verify-full or require); default local
   --db-ca FILE                        CA bundle of the external Postgres (database.ca_file)
   --db-direct-url DSN                 direct Postgres URL for migrations and backups, when --db-url is a pooler
@@ -110,6 +112,7 @@ while [ $# -gt 0 ]; do
     --public-host) PUBLIC_HOST="${2:-}"; shift ;;
     --domain) NODE_DOMAIN="${2:-}"; shift ;;
     --port-mbps) PORT_MBPS="${2:-}"; shift ;;
+    --pg-port) PG_PORT_OPT="${2:-}"; shift ;;
     --db-url) DB_URL="${2:-}"; shift ;;
     --db-direct-url) DB_DIRECT_URL="${2:-}"; shift ;;
     --db-ca) DB_CA="${2:-}"; shift ;;
@@ -315,6 +318,8 @@ env_set() {
     printf '%s=%s\n' "$k" "$v" >>"$f"
   fi
 }
+# panel_port: the port of the panel (BS_HTTP_LISTEN in control.env), 4580 by default.
+panel_port() { local l; l=$(env_get "$PREFIX/etc/control.env" BS_HTTP_LISTEN); l=${l##*:}; echo "${l:-4580}"; }
 env_get() { [ -f "$1" ] && sed -n "s/^$2=//p" "$1" | tail -1 || true; }
 
 # write_if_changed FILE (content on stdin): returns 0 when the file changed.
@@ -494,6 +499,7 @@ tune_node() {
 
 PG_VER=""; PG_PORT=5432
 setup_postgres() {
+  local fresh=0
   if ! command -v pg_lsclusters >/dev/null || [ -z "$(pg_lsclusters -h 2>/dev/null)" ]; then
     apt_install gnupg lsb-release
     if ! apt-cache show postgresql-16 >/dev/null 2>&1; then
@@ -505,12 +511,23 @@ setup_postgres() {
       APT_UPDATED=0
     fi
     apt_install postgresql-16
+    fresh=1
   else
     log "reusing existing PostgreSQL: $(pg_lsclusters -h | awk '{print $1"/"$2" port "$3" "$4}' | head -1)"
   fi
   PG_VER=$(pg_lsclusters -h | awk 'NR==1 {print $1}')
   local cluster; cluster=$(pg_lsclusters -h | awk 'NR==1 {print $2}')
   PG_PORT=$(pg_lsclusters -h | awk 'NR==1 {print $3}')
+  # install.sh --pg-port leaves the choice in control.env; only a new cluster takes it.
+  [ -n "$PG_PORT_OPT" ] || [ -n "$(env_get "$PREFIX/etc/control.env" BS_DATABASE_URL)" ] || PG_PORT_OPT=$(env_get "$PREFIX/etc/control.env" BS_PG_PORT)
+  # A PostgreSQL installed now gets 12458, not 5432: bots try 5432 all day. One
+  # that was here before keeps its port (other programs may use it).
+  [ -n "$PG_PORT_OPT" ] || [ "$fresh" = 0 ] || PG_PORT_OPT=12458
+  if [ -n "$PG_PORT_OPT" ]; then
+    case "$PG_PORT_OPT" in *[!0-9]*) die "--pg-port: use a number from 1024 to 65535" ;; esac
+    [ "$PG_PORT_OPT" -ge 1024 ] && [ "$PG_PORT_OPT" -le 65535 ] || die "--pg-port: use a number from 1024 to 65535"
+    PG_PORT=$PG_PORT_OPT
+  fi
   [ "${PG_VER%%.*}" -ge 14 ] || warn "PostgreSQL $PG_VER is older than tested (16)"
 
   # Memory: Postgres shares the box with Redis, bs-control and often bs-node
@@ -526,6 +543,7 @@ setup_postgres() {
   if write_if_changed "$conf" <<EOF
 # Bitstream (deploy/bs-provision.sh), sized for ${MEM_MB} MB RAM, role ${ROLE}.
 listen_addresses = 'localhost'
+port = ${PG_PORT}
 max_connections = 100
 shared_buffers = ${sb}MB
 effective_cache_size = ${ecs}MB
@@ -542,6 +560,23 @@ EOF
     systemctl restart "postgresql@${PG_VER}-${cluster}"
   fi
   systemctl enable --now postgresql >/dev/null 2>&1 || true
+  # The panel logs in over the local socket as its system user: no password
+  # anywhere (peer). Written once; after that bs-setupd keeps the block (it also
+  # holds the external accesses chosen in the panel).
+  local hba=/etc/postgresql/$PG_VER/$cluster/pg_hba.conf ident=/etc/postgresql/$PG_VER/$cluster/pg_ident.conf
+  local mark="# BEGIN bitstream (bs-setupd and bs-provision.sh keep this block)"
+  if has_role control && [ -f "$hba" ] && ! grep -qF "$mark" "$hba"; then
+    { printf '%s
+' "$mark" "local   bitstream   bitstream   peer map=bitstream" "# END bitstream" ""; cat "$hba"; } >"$hba.bs-new"
+    chown --reference="$hba" "$hba.bs-new"; chmod --reference="$hba" "$hba.bs-new"; mv "$hba.bs-new" "$hba"
+    grep -qF "$mark" "$ident" 2>/dev/null || printf '
+%s
+%s
+%s
+' "$mark" "bitstream   bs-control   bitstream" "# END bitstream" >>"$ident"
+    systemctl reload "postgresql@${PG_VER}-${cluster}" || systemctl reload postgresql
+    log "PostgreSQL: the panel logs in without a password (peer, local socket only)"
+  fi
 }
 
 # pg_ensure ROLE DB PASSWORD: idempotent role + database.
@@ -551,7 +586,8 @@ pg_ensure() {
   if [ "$(psql_root -c "SELECT 1 FROM pg_roles WHERE rolname='$r'")" != 1 ]; then
     psql_root -c "CREATE ROLE \"$r\" LOGIN"
   fi
-  psql_root -c "ALTER ROLE \"$r\" WITH LOGIN PASSWORD '$pw'"
+  if [ -n "$pw" ]; then psql_root -c "ALTER ROLE \"$r\" WITH LOGIN PASSWORD '$pw'"
+  else psql_root -c "ALTER ROLE \"$r\" WITH LOGIN PASSWORD NULL"; fi
   if [ "$(psql_root -c "SELECT 1 FROM pg_database WHERE datname='$db'")" != 1 ]; then
     psql_root -c "CREATE DATABASE \"$db\" OWNER \"$r\" ENCODING 'UTF8' TEMPLATE template0"
     log "created database $db"
@@ -655,11 +691,17 @@ setup_ffmpeg() {
 setup_control_env() {
   local f=$PREFIX/etc/control.env pw rpw
   pw=$(secret PG_CONTROL_PASSWORD); rpw=$(secret REDIS_PASSWORD)
-  [ "$EXT_DB" = 1 ] || pg_ensure bitstream bitstream "$pw"
+  # A new local database uses peer login (no password). An install that already
+  # has a password login keeps it: the owner can switch in the panel.
+  local cur peer=0; cur=$(env_get "$f" BS_DATABASE_URL)
+  if [ -z "$DB_URL" ] && { [ -z "$cur" ] || printf '%s' "$cur" | grep -q 'host=/'; }; then peer=1; fi
+  if [ "$EXT_DB" != 1 ]; then
+    if [ "$peer" = 1 ]; then pg_ensure bitstream bitstream ""; else pg_ensure bitstream bitstream "$pw"; fi
+  fi
   # The panel had no database until now (deploy/install.sh): leave setup mode.
   [ -f "$f" ] && sed -i '/^BS_SETUP_MODE=/d' "$f"
   env_set "$f" BS_DATA_DIR "$PREFIX/data/control"
-  env_set "$f" BS_HTTP_LISTEN ":8080"
+  [ -n "$(env_get "$f" BS_HTTP_LISTEN)" ] || env_set "$f" BS_HTTP_LISTEN ":4580"
   env_set "$f" BS_NODE_API_LISTEN ":8443"
   [ -n "$(env_get "$f" BS_NODE_API_PUBLIC_URL)" ] || env_set "$f" BS_NODE_API_PUBLIC_URL "https://${PUBLIC_HOST}:8443"
   [ -n "$(env_get "$f" BS_NODE_API_HOSTS)" ] || env_set "$f" BS_NODE_API_HOSTS "$PUBLIC_HOST"
@@ -668,7 +710,9 @@ setup_control_env() {
     env_set "$f" BS_DATABASE_DIRECT_URL "$DB_DIRECT_URL"
     env_set "$f" BS_DATABASE_CA_FILE "$DB_CA"
     [ "$PGBOUNCER" = 1 ] && env_set "$f" BS_DATABASE_EXEC_MODE cache_describe || env_set "$f" BS_DATABASE_EXEC_MODE ""
-  elif [ -z "$(env_get "$f" BS_DATABASE_URL)" ] || env_get "$f" BS_DATABASE_URL | grep -q '@127.0.0.1:'; then
+  elif [ "$peer" = 1 ]; then
+    env_set "$f" BS_DATABASE_URL "postgres://bitstream@/bitstream?host=/var/run/postgresql&port=${PG_PORT}&sslmode=disable"
+  elif printf '%s' "$cur" | grep -q '@127.0.0.1:'; then
     env_set "$f" BS_DATABASE_URL "postgres://bitstream:${pw}@127.0.0.1:${PG_PORT}/bitstream?sslmode=disable"
   fi
   if [ -n "$REDIS_ADDR" ]; then
@@ -857,6 +901,8 @@ install_node_bundle() {
 # closes the public ports to all but the proxies, the direct nodes and the
 # database. If the panel rolls its lockdown back, the next run opens them.
 install_lockdown() {
+  install -m 0755 "$SRC/deploy/bs-access.sh" "$PREFIX/bin/bs-access"
+  ln -sf "$PREFIX/bin/bs-access" /usr/local/bin/bs-access
   [ "$FIREWALL" = off ] && return
   install -m 0755 "$SRC/deploy/bs-lockdown.sh" "$PREFIX/bin/bs-lockdown"
   install -m 0644 "$SRC/deploy/systemd/bs-lockdown.service" "$SRC/deploy/systemd/bs-lockdown.timer" /etc/systemd/system/
@@ -873,7 +919,7 @@ setup_firewall() {
   ports=$( (sshd -T 2>/dev/null | awk '$1 == "port" {print $2}'; echo 22) | sort -u)
   for p in $ports; do ufw allow "$p/tcp" comment 'ssh' >/dev/null; done
   if has_role control; then
-    for p in 80 443 8080 8443; do ufw allow "$p/tcp" comment 'bitstream control' >/dev/null; done
+    for p in 80 443 "$(panel_port)" 8443; do ufw allow "$p/tcp" comment 'bitstream control' >/dev/null; done
   fi
   if has_role node; then
     # 8090 HTTP and 8091 HTTPS for viewers, 80 for ACME http-01 on a lone node.
@@ -921,7 +967,7 @@ if has_role control; then
   if [ -n "$tls" ]; then
     port=${tls##*:}; [ "$port" = 443 ] && panel="https://${PUBLIC_HOST}" || panel="https://${PUBLIC_HOST}:${port}"
   else
-    panel="http://${PUBLIC_HOST}:8080"
+    panel="http://${PUBLIC_HOST}:$(panel_port)"
   fi
   if [ -f "$PREFIX/data/control/setup.code" ]; then
     echo "   Open the setup wizard:  ${panel}/setup"
@@ -933,7 +979,7 @@ if has_role control; then
   fi
   if [ -z "$tls" ]; then
     warn "the panel has no HTTPS yet: passwords travel in clear text over http://. Until a certificate is set up, open it through an SSH tunnel:"
-    echo "     ssh -L 8080:127.0.0.1:8080 root@${PUBLIC_HOST}   then   http://127.0.0.1:8080/setup (no setup code needed on loopback)"
+    echo "     ssh -L $(panel_port):127.0.0.1:$(panel_port) root@${PUBLIC_HOST}   then   http://127.0.0.1:$(panel_port)/setup (no setup code needed on loopback)"
   fi
 fi
 if has_role license; then
