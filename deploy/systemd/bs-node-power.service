@@ -1,0 +1,14 @@
+[Unit]
+Description=Bitstream node reboot helper
+
+[Service]
+Type=oneshot
+# Root on purpose, and only this: the helper removes the request and reboots
+# the machine when it is less than 2 minutes old (core/internal/node/power).
+ExecStart=/opt/bitstream/bin/bs-node power -dir /opt/bitstream/data/power
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/bitstream/data/power
+TimeoutStartSec=30s

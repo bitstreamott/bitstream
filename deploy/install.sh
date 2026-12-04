@@ -26,7 +26,8 @@ DRY_RUN=0
 PG_PORT=""
 
 log()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
-warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
+WARNINGS=() # shown again under the banner, after the screen is cleared
+warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; WARNINGS+=("$*"); }
 die()  { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
 while [ $# -gt 0 ]; do
@@ -86,6 +87,10 @@ command -v curl >/dev/null && command -v systemctl >/dev/null || die "curl and s
 
 log "updating the package list (apt-get update)"
 export DEBIAN_FRONTEND=noninteractive
+# needrestart would restart system services after the upgrade (fwupd fails
+# to on most VPS, with a scary message). Updated services pick the new
+# libraries up on the next reboot, which the warning below suggests.
+export NEEDRESTART_SUSPEND=1
 apt-get update || die "apt-get update failed. Check the server's internet and apt sources."
 log "updating system packages (apt-get upgrade, this can take a few minutes)"
 apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade ||
@@ -176,16 +181,32 @@ systemctl restart bs-setupd bs-control
 for _ in $(seq 1 30); do [ -s "$PREFIX/data/control/setup.code" ] && break; sleep 1; done
 host=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1;i<NF;i++) if ($i=="src") {print $(i+1); exit}}')
 host=${host:-$(hostname -f)}
-echo
-log "Bitstream $VERSION is installed. Finish in the panel:"
 port=$(sed -n 's/^BS_HTTP_LISTEN=.*://p' "$f" | tail -1)
 code=$(sed -n 's/^BS_HTTP_ACCESS_CODE=//p' "$f" | tail -1)
+[ -s "$PREFIX/data/control/setup.code" ] || warn "the panel did not start yet. See: journalctl -u bs-control -n 50"
+
+# A clean screen with only what comes next. Most terminals keep the install
+# log in the scrollback (\033[2J clears the screen, not the history).
+[ -t 1 ] && printf '\033[2J\033[H'
+printf '\n\033[1;36m'
+cat <<'BANNER'
+  ██████╗ ██╗████████╗███████╗████████╗██████╗ ███████╗ █████╗ ███╗   ███╗
+  ██╔══██╗██║╚══██╔══╝██╔════╝╚══██╔══╝██╔══██╗██╔════╝██╔══██╗████╗ ████║
+  ██████╔╝██║   ██║   ███████╗   ██║   ██████╔╝█████╗  ███████║██╔████╔██║
+  ██╔══██╗██║   ██║   ╚════██║   ██║   ██╔══██╗██╔══╝  ██╔══██║██║╚██╔╝██║
+  ██████╔╝██║   ██║   ███████║   ██║   ██║  ██║███████╗██║  ██║██║ ╚═╝ ██║
+  ╚═════╝ ╚═╝   ╚═╝   ╚══════╝   ╚═╝   ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝
+BANNER
+printf '\033[0m\n'
+echo "  https://bitstreamott.com"
+echo
+log "Bitstream $VERSION is installed. Finish in the panel:"
 echo "   Open:        http://${host}:${port:-2082}/${code:+$code/}setup"
-if [ -s "$PREFIX/data/control/setup.code" ]; then
-  echo "   Setup code:  $(cat "$PREFIX/data/control/setup.code")"
-else
-  warn "the panel did not start yet. See: journalctl -u bs-control -n 50"
-fi
+[ -s "$PREFIX/data/control/setup.code" ] && echo "   Setup code:  $(cat "$PREFIX/data/control/setup.code")"
+echo "   License key: free at https://bitstreamott.com/get-license (the wizard asks for it)."
+echo "   Cloudflare:  have the email and Global API Key of an account used only for this panel."
+echo "   Docs:        https://bitstreamott.github.io/docs/"
+echo
 echo "   The wizard installs the database, protects the server and teaches you the panel."
-echo "   Get your free license key first: https://bitstreamott.com/get-license"
+for w in ${WARNINGS[@]+"${WARNINGS[@]}"}; do printf '\033[1;33mwarning:\033[0m %s\n' "$w"; done
 echo

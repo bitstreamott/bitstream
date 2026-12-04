@@ -206,7 +206,7 @@ fi
 if [ "$ROLE" = proxy ]; then ROLE=node; PROXY=1; [ -n "$FFMPEG_LIST" ] || FFMPEG_LIST=none; fi
 case "$ROLE" in control|node|both|license|edge) ;; *) die "--role must be control, node, both, license, proxy or edge" ;; esac
 if [ "$ROLE" = both ]; then
-  warn "role 'both' is for a test lab: streaming load on this server slows the panel, and one failure stops everything. Use --role control plus separate nodes for customers."
+  [ -n "${BS_FROM_WIZARD:-}" ] || warn "role 'both' is for a test lab: streaming load on this server slows the panel, and one failure stops everything. Use --role control plus separate nodes for customers."
 fi
 # Control: local or external Postgres and Redis (asked on a terminal, Enter keeps local).
 if [ "$ROLE" = control ] && [ "$ASSUME_YES" = 0 ] && [ -r /dev/tty ] && [ -z "$DB_URL$REDIS_ADDR" ]; then
@@ -234,7 +234,8 @@ case "$ROLE" in control|both) ;; *) [ -z "$DB_URL$REDIS_ADDR" ] || die "--db-url
 EXT_DB=0; EXT_REDIS=0
 cur_db=$(sed -n 's/^BS_DATABASE_URL=//p' "$PREFIX/etc/control.env" 2>/dev/null | tail -1 || true)
 cur_redis=$(sed -n 's/^BS_REDIS_ADDR=//p' "$PREFIX/etc/control.env" 2>/dev/null | tail -1 || true)
-if [ -n "$DB_URL" ] || { [ -n "$cur_db" ] && ! printf '%s' "$cur_db" | grep -q '@127.0.0.1:'; }; then EXT_DB=1; fi
+# Local means the loopback address (password login) or the local socket (peer login).
+if [ -n "$DB_URL" ] || { [ -n "$cur_db" ] && ! printf '%s' "$cur_db" | grep -qE '@127\.0\.0\.1:|host=/var/run/postgresql'; }; then EXT_DB=1; fi
 if [ -n "$REDIS_ADDR" ] || { [ -n "$cur_redis" ] && [ "$cur_redis" != 127.0.0.1:6379 ]; }; then EXT_REDIS=1; fi
 if [ "$PGBOUNCER" = 1 ] && [ -z "$DB_DIRECT_URL" ]; then die "--pgbouncer needs --db-direct-url (migrations take a session lock a transaction pooler cannot keep)"; fi
 for f in "$DB_CA" "$REDIS_CA"; do [ -z "$f" ] || [ -r "$f" ] || die "cannot read $f"; done
@@ -423,6 +424,9 @@ has_role node    && svc_dir bs-node "$PREFIX/data/node" "$PREFIX/data/node/work"
 # (bs-node cannot swap it for a symlink) and the sticky bit stops bs-node
 # from replacing the helper's result.
 has_role node    && install -d -m 1770 -o root -g bs-node "$PREFIX/data/tune"
+# Reboot requests from the panel owner: bs-node writes data/power/reboot,
+# bs-node-power.service (root) reboots when the request is fresh.
+has_role node    && install -d -m 1770 -o root -g bs-node "$PREFIX/data/power"
 has_role license && svc_dir bs-license "$PREFIX/data/license"
 # Role both: the setup wizard ("Use this server") leaves a one-time join
 # token here for the bs-node on this host. Only the two service users get
@@ -486,10 +490,10 @@ if [ "$DO_SYSCTL" = 1 ] && [ "$ROLE" != license ] && ! has_role node; then stati
 # `bs-node tune show` prints current and recommended values.
 tune_node() {
   local u
-  for u in bs-node-tune.path bs-node-tune.service; do install -m 0644 "$SRC/deploy/systemd/$u" "/etc/systemd/system/$u"; done
+  for u in bs-node-tune.path bs-node-tune.service bs-node-power.path bs-node-power.service; do install -m 0644 "$SRC/deploy/systemd/$u" "/etc/systemd/system/$u"; done
   systemctl daemon-reload
-  systemctl enable bs-node-tune.path bs-node-tune.service >/dev/null 2>&1 || true
-  systemctl start bs-node-tune.path >/dev/null 2>&1 || true
+  systemctl enable bs-node-tune.path bs-node-tune.service bs-node-power.path >/dev/null 2>&1 || true
+  systemctl start bs-node-tune.path bs-node-power.path >/dev/null 2>&1 || true
   [ "$DO_SYSCTL" = 1 ] || return 0
   modprobe tcp_bbr 2>/dev/null || true
   local profile=""; [ "$PROXY" = 1 ] && profile=proxy
@@ -977,7 +981,8 @@ log "done. Installed under $PREFIX (configs in $PREFIX/etc, data in $PREFIX/data
 for s in "${STARTED[@]}"; do
   printf '   %-12s %s\n' "$s" "$(systemctl is-active "$s" 2>/dev/null || true)"
 done
-if has_role control; then
+# Run by the setup wizard (bs-setupd): the wizard itself shows what comes next.
+if has_role control && [ -z "${BS_FROM_WIZARD:-}" ]; then
   echo
   # Until the wizard sets the domain there is no certificate: plain HTTP on
   # the IP. After it, https://<panel domain>:2083/<code>/ through Cloudflare.
@@ -987,7 +992,7 @@ if has_role control; then
     echo "   One-time setup code:    $(cat "$PREFIX/data/control/setup.code")"
     echo "   Have the Global API Key and the email of a Cloudflare account ready: the wizard needs them."
     echo "   For safety, use a new Cloudflare account with only the domain of this panel."
-    echo "   The key is at https://dash.cloudflare.com/profile/api-tokens (Global API Key, View)."
+    echo "   The key is at https://dash.cloudflare.com/profile/api-keys (Global API Key, View)."
     warn "the wizard runs over plain http:// until the domain and its certificate are set. To keep the password off the network, open it through an SSH tunnel:"
     echo "     ssh -L $(panel_port):127.0.0.1:$(panel_port) root@${PUBLIC_HOST}   then   http://127.0.0.1:$(panel_port)$(panel_path)setup (no setup code needed on loopback)"
   else
