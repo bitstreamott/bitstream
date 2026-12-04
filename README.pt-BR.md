@@ -143,7 +143,7 @@ para atualizar o Bitstream.
 - Ubuntu 22.04, Ubuntu 24.04 ou Debian 12, em amd64 ou arm64. Testado de ponta a ponta no Ubuntu 24.04. O Ubuntu 26.04 é aceito, mas ainda não foi testado.
 - Acesso root e internet no servidor.
 - Uma chave de licença grátis de [bitstreamott.com/get-license](https://bitstreamott.com/get-license). Uma chave vale para um painel.
-- Um domínio na Cloudflare e um token de API (Zone:Zone:Read e Zone:DNS:Edit) para o assistente de configuração.
+- Um domínio na Cloudflare, numa conta usada só para este painel, e a Global API Key dessa conta para o assistente de configuração.
 
 ## Links
 

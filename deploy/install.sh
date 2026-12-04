@@ -15,7 +15,6 @@
 # Options:
 #   --version v1.2.0   install this release instead of the latest
 #   --dry-run          print what would be downloaded and done, change nothing
-#   --panel-port N     port of the panel (default 4580). Only on a new install
 #   --pg-port N        port of the local PostgreSQL (default 12458). Only on a new install
 #   -h, --help         this help
 set -euo pipefail
@@ -24,7 +23,6 @@ PREFIX=/opt/bitstream
 REPO=bitstreamott/bitstream
 VERSION=""
 DRY_RUN=0
-PANEL_PORT=""
 PG_PORT=""
 
 log()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -35,15 +33,14 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --version) VERSION="${2:-}"; [ -n "$VERSION" ] || die "--version needs a release, like v1.2.0"; shift ;;
     --dry-run) DRY_RUN=1 ;;
-    --panel-port) PANEL_PORT="${2:-}"; shift ;;
     --pg-port) PG_PORT="${2:-}"; shift ;;
     -h|--help) sed -n '2,/^#   -h/p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) die "unknown option $1. Only --version, --dry-run, --panel-port and --pg-port exist: the rest is set up in the panel." ;;
+    *) die "unknown option $1. Only --version, --dry-run and --pg-port exist: the rest is set up in the panel." ;;
   esac
   shift
 done
 
-for p in "${PANEL_PORT:-4580}" "${PG_PORT:-12458}"; do
+for p in "${PG_PORT:-12458}"; do
   case "$p" in ''|*[!0-9]*) die "ports are numbers from 1024 to 65535" ;; esac
   [ "$p" -ge 1024 ] && [ "$p" -le 65535 ] || die "ports are numbers from 1024 to 65535"
 done
@@ -69,7 +66,7 @@ if [ "$DRY_RUN" = 1 ]; then
   echo "Release $VERSION for $ARCH:"
   for f in $ASSETS; do echo "  $BASE/$f"; done
   if [ "$INSTALLED" = 1 ]; then echo "This server is set up: the files above replace the installed ones, then the services restart."
-  else echo "Then: panel and setup helper under $PREFIX, setup wizard on port 4580."; fi
+  else echo "Then: panel and setup helper under $PREFIX, setup wizard on port 2082."; fi
   exit 0
 fi
 
@@ -160,7 +157,9 @@ if [ ! -f "$f" ]; then
   cat >"$f" <<EOF
 BS_SETUP_MODE=1
 BS_DATA_DIR=$PREFIX/data/control
-BS_HTTP_LISTEN=:${PANEL_PORT:-4580}
+BS_HTTP_LISTEN=:2082
+BS_HTTP_TLS_LISTEN=:2083
+BS_HTTP_ACCESS_CODE=$(od -An -N8 -tx1 /dev/urandom | tr -dc 0-9a-f)
 BS_PG_PORT=${PG_PORT:-12458}
 BS_HTTP_SPA_DIR=$PREFIX/web
 EOF
@@ -180,7 +179,8 @@ host=${host:-$(hostname -f)}
 echo
 log "Bitstream $VERSION is installed. Finish in the panel:"
 port=$(sed -n 's/^BS_HTTP_LISTEN=.*://p' "$f" | tail -1)
-echo "   Open:        http://${host}:${port:-4580}/setup"
+code=$(sed -n 's/^BS_HTTP_ACCESS_CODE=//p' "$f" | tail -1)
+echo "   Open:        http://${host}:${port:-2082}/${code:+$code/}setup"
 if [ -s "$PREFIX/data/control/setup.code" ]; then
   echo "   Setup code:  $(cat "$PREFIX/data/control/setup.code")"
 else

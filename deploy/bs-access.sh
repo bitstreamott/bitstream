@@ -7,6 +7,8 @@
 #   bs-access remove IP         end it now
 #   bs-access list              who is allowed and until when
 #   bs-access myip              the address you are connected from over SSH
+#   bs-access code              the panel address with its access code
+#   bs-access code new          a new access code (the old address stops working)
 #
 # An allowed IP gets past the panel lockdown, the "only by domain" rule and the
 # panel IP list, on http://<server IP>:<panel port>. Sign in still needs the
@@ -46,16 +48,18 @@ apply() { # new content on stdin
   [ -x /opt/bitstream/bin/bs-lockdown ] && /opt/bitstream/bin/bs-lockdown sync || true
 }
 
-port() { local l; l=$(sed -n 's/^BS_HTTP_LISTEN=.*://p' "$ENV" 2>/dev/null | tail -1); echo "${l:-4580}"; }
+port() { local l; l=$(sed -n 's/^BS_HTTP_LISTEN=.*://p' "$ENV" 2>/dev/null | tail -1); echo "${l:-2082}"; }
+code() { sed -n 's/^BS_HTTP_ACCESS_CODE=//p' "$ENV" 2>/dev/null | tail -1; }
+server_ip() { ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1;i<NF;i++) if ($i=="src") {print $(i+1); exit}}'; }
+address() { local c; c=$(code); echo "http://$(server_ip):$(port)/${c:+$c/}"; }
 
 case "${1:-}" in
   allow)
     ip=${2:-}; check_ip "$ip"; s=$(seconds "${3:-1h}")
     until=$(( $(date +%s) + s ))
     { keep "$ip"; echo "$ip $until"; } | apply
-    host=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1;i<NF;i++) if ($i=="src") {print $(i+1); exit}}')
     echo "$ip may open the panel until $(date -d "@$until" '+%Y-%m-%d %H:%M %Z')."
-    echo "Open: http://${host:-<server IP>}:$(port)/"
+    echo "Open: $(address)"
     echo "End it sooner: bs-access remove $ip"
     ;;
   remove)
@@ -65,8 +69,17 @@ case "${1:-}" in
     if [ -z "$lines" ]; then echo "No IP is allowed."; else
       printf '%s\n' "$lines" | while read -r ip until; do echo "$ip  until $(date -d "@$until" '+%Y-%m-%d %H:%M %Z')"; done
     fi ;;
+  code)
+    if [ "${2:-}" = new ]; then
+      c=$(od -An -N8 -tx1 /dev/urandom | tr -dc 0-9a-f)
+      if grep -q '^BS_HTTP_ACCESS_CODE=' "$ENV"; then sed -i "s/^BS_HTTP_ACCESS_CODE=.*/BS_HTTP_ACCESS_CODE=$c/" "$ENV"
+      else echo "BS_HTTP_ACCESS_CODE=$c" >>"$ENV"; fi
+      systemctl restart bs-control
+      echo "New access code. The old address no longer opens the panel."
+    fi
+    echo "Panel: $(address)" ;;
   myip)
     set -- ${SSH_CLIENT:-}; [ -n "${1:-}" ] && echo "$1" || die "not in an SSH session" ;;
   *)
-    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

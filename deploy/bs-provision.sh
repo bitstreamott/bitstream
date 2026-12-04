@@ -293,6 +293,8 @@ log "installing role '$ROLE' on ${PRETTY_NAME} ($ARCH, ${MEM_MB} MB RAM), source
 # --- helpers ----------------------------------------------------------------------
 
 export DEBIAN_FRONTEND=noninteractive
+# needrestart prints a service list after every apt install: not useful in the setup log.
+export NEEDRESTART_SUSPEND=1
 APT_UPDATED=0
 apt_install() {
   local missing=()
@@ -318,8 +320,13 @@ env_set() {
     printf '%s=%s\n' "$k" "$v" >>"$f"
   fi
 }
-# panel_port: the port of the panel (BS_HTTP_LISTEN in control.env), 4580 by default.
-panel_port() { local l; l=$(env_get "$PREFIX/etc/control.env" BS_HTTP_LISTEN); l=${l##*:}; echo "${l:-4580}"; }
+# panel_port: plain HTTP port of the panel and client API (BS_HTTP_LISTEN), 2082 by default.
+panel_port() { local l; l=$(env_get "$PREFIX/etc/control.env" BS_HTTP_LISTEN); l=${l##*:}; echo "${l:-2082}"; }
+# tls_port: HTTPS port (BS_HTTP_TLS_LISTEN), 2083 on new installs, empty when off.
+tls_port() { local l; l=$(env_get "$PREFIX/etc/control.env" BS_HTTP_TLS_LISTEN); echo "${l##*:}"; }
+tls_suffix() { local p; p=$(tls_port); [ -z "$p" ] || [ "$p" = 443 ] || echo ":$p"; }
+# panel_path: "/<access code>/" or "/".
+panel_path() { local c; c=$(env_get "$PREFIX/etc/control.env" BS_HTTP_ACCESS_CODE); echo "/${c:+$c/}"; }
 env_get() { [ -f "$1" ] && sed -n "s/^$2=//p" "$1" | tail -1 || true; }
 
 # write_if_changed FILE (content on stdin): returns 0 when the file changed.
@@ -701,7 +708,14 @@ setup_control_env() {
   # The panel had no database until now (deploy/install.sh): leave setup mode.
   [ -f "$f" ] && sed -i '/^BS_SETUP_MODE=/d' "$f"
   env_set "$f" BS_DATA_DIR "$PREFIX/data/control"
-  [ -n "$(env_get "$f" BS_HTTP_LISTEN)" ] || env_set "$f" BS_HTTP_LISTEN ":4580"
+  # New install: everything on 2082 (HTTP) and 2083 (HTTPS), ports Cloudflare
+  # proxies, the panel under a random access code. An install that has a
+  # panel port keeps its ports and its address.
+  if [ -z "$(env_get "$f" BS_HTTP_LISTEN)" ]; then
+    env_set "$f" BS_HTTP_LISTEN ":2082"
+    env_set "$f" BS_HTTP_TLS_LISTEN ":2083"
+    env_set "$f" BS_HTTP_ACCESS_CODE "$(od -An -N8 -tx1 /dev/urandom | tr -dc 0-9a-f)"
+  fi
   env_set "$f" BS_NODE_API_LISTEN ":8443"
   [ -n "$(env_get "$f" BS_NODE_API_PUBLIC_URL)" ] || env_set "$f" BS_NODE_API_PUBLIC_URL "https://${PUBLIC_HOST}:8443"
   [ -n "$(env_get "$f" BS_NODE_API_HOSTS)" ] || env_set "$f" BS_NODE_API_HOSTS "$PUBLIC_HOST"
@@ -737,7 +751,10 @@ setup_control_env() {
 # service starts. Stops on a failed connection, warns on slow ones.
 check_control_deps() {
   local out
-  if ! out=$(set -a; . "$PREFIX/etc/control.env"; set +a; runuser -u bs-control -- "$PREFIX/bin/bs-control" -check 2>&1); then
+  # Read control.env line by line like systemd does. Never source it: values
+  # such as the socket DSN (...?host=/var/run/postgresql&port=...) hold "&".
+  if ! out=$(while IFS= read -r l; do case "$l" in ''|'#'*) continue ;; esac; export "$l"; done <"$PREFIX/etc/control.env"
+    runuser -u bs-control -- "$PREFIX/bin/bs-control" -check 2>&1); then
     printf '%s\n' "$out" >&2
     die "bs-control cannot reach its database or Redis (see above). Fix the URL, the password or the firewall and run the installer again."
   fi
@@ -919,7 +936,8 @@ setup_firewall() {
   ports=$( (sshd -T 2>/dev/null | awk '$1 == "port" {print $2}'; echo 22) | sort -u)
   for p in $ports; do ufw allow "$p/tcp" comment 'ssh' >/dev/null; done
   if has_role control; then
-    for p in 80 443 "$(panel_port)" 8443; do ufw allow "$p/tcp" comment 'bitstream control' >/dev/null; done
+    # bs-lockdown narrows the panel ports to Cloudflare once the domain is proxied.
+    for p in "$(panel_port)" $(tls_port) 8443; do ufw allow "$p/tcp" comment 'bitstream control' >/dev/null; done
   fi
   if has_role node; then
     # 8090 HTTP and 8091 HTTPS for viewers, 80 for ACME http-01 on a lone node.
@@ -961,25 +979,19 @@ for s in "${STARTED[@]}"; do
 done
 if has_role control; then
   echo
-  # HTTPS when control serves TLS (http.tls_listen); else warn, because the
-  # setup code and the admin password would cross the network in clear text.
-  tls=$(env_get "$PREFIX/etc/control.env" BS_HTTP_TLS_LISTEN)
-  if [ -n "$tls" ]; then
-    port=${tls##*:}; [ "$port" = 443 ] && panel="https://${PUBLIC_HOST}" || panel="https://${PUBLIC_HOST}:${port}"
-  else
-    panel="http://${PUBLIC_HOST}:$(panel_port)"
-  fi
+  # Until the wizard sets the domain there is no certificate: plain HTTP on
+  # the IP. After it, https://<panel domain>:2083/<code>/ through Cloudflare.
+  http="http://${PUBLIC_HOST}:$(panel_port)$(panel_path)"
   if [ -f "$PREFIX/data/control/setup.code" ]; then
-    echo "   Open the setup wizard:  ${panel}/setup"
+    echo "   Open the setup wizard:  ${http}setup"
     echo "   One-time setup code:    $(cat "$PREFIX/data/control/setup.code")"
-    echo "   Have a Cloudflare API token ready (Zone:Zone:Read and Zone:DNS:Edit on your domain): the wizard needs it."
-    echo "   Create it at https://dash.cloudflare.com/profile/api-tokens"
+    echo "   Have the Global API Key and the email of a Cloudflare account ready: the wizard needs them."
+    echo "   For safety, use a new Cloudflare account with only the domain of this panel."
+    echo "   The key is at https://dash.cloudflare.com/profile/api-tokens (Global API Key, View)."
+    warn "the wizard runs over plain http:// until the domain and its certificate are set. To keep the password off the network, open it through an SSH tunnel:"
+    echo "     ssh -L $(panel_port):127.0.0.1:$(panel_port) root@${PUBLIC_HOST}   then   http://127.0.0.1:$(panel_port)$(panel_path)setup (no setup code needed on loopback)"
   else
-    echo "   Panel:  ${panel}/"
-  fi
-  if [ -z "$tls" ]; then
-    warn "the panel has no HTTPS yet: passwords travel in clear text over http://. Until a certificate is set up, open it through an SSH tunnel:"
-    echo "     ssh -L $(panel_port):127.0.0.1:$(panel_port) root@${PUBLIC_HOST}   then   http://127.0.0.1:$(panel_port)/setup (no setup code needed on loopback)"
+    echo "   Panel:  https://<panel domain>$(tls_suffix)$(panel_path)   (bs-access code shows the full address)"
   fi
 fi
 if has_role license; then
