@@ -49,6 +49,8 @@ ARCH=$(dpkg --print-architecture 2>/dev/null || uname -m)
 case "$ARCH" in x86_64) ARCH=amd64 ;; aarch64) ARCH=arm64 ;; esac
 
 # The tag behind "latest", so the panel and the node bundle know their version.
+# A local copy (BS_RELEASE_BASE) names its own version.
+[ -z "$VERSION" ] && [ -n "${BS_RELEASE_BASE:-}" ] && VERSION=$(curl -fsSL "$BS_RELEASE_BASE/VERSION" 2>/dev/null | tr -d '[:space:]')
 if [ -z "$VERSION" ]; then
   VERSION=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" | sed -n 's#.*/tag/##p')
   [ -n "$VERSION" ] || die "cannot find the latest release of $REPO"
@@ -72,7 +74,8 @@ if [ "$DRY_RUN" = 1 ]; then
 fi
 
 [ "$(id -u)" -eq 0 ] || die "run as root (sudo)"
-. /etc/os-release
+# Read in a subshell: os-release sets VERSION, which would replace the release version.
+IFS='|' read -r ID VERSION_ID PRETTY_NAME <<<"$(. /etc/os-release; echo "${ID:-}|${VERSION_ID:-}|${PRETTY_NAME:-}")"
 case "${ID}:${VERSION_ID}" in
   ubuntu:22.04|ubuntu:24.04|debian:12) ;;
   ubuntu:26.04) warn "Ubuntu 26.04 is not tested yet. For a server with real clients, use Ubuntu 24.04." ;;

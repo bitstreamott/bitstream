@@ -8,6 +8,7 @@
 #   bs-access list              who is allowed and until when
 #   bs-access myip              the address you are connected from over SSH
 #   bs-access code              the panel address with its access code
+#                               (also: bs-access link)
 #   bs-access code new          a new access code (the old address stops working)
 #
 # An allowed IP gets past the panel lockdown, the "only by domain" rule and the
@@ -52,6 +53,25 @@ port() { local l; l=$(sed -n 's/^BS_HTTP_LISTEN=.*://p' "$ENV" 2>/dev/null | tai
 code() { sed -n 's/^BS_HTTP_ACCESS_CODE=//p' "$ENV" 2>/dev/null | tail -1; }
 server_ip() { ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1;i<NF;i++) if ($i=="src") {print $(i+1); exit}}'; }
 address() { local c; c=$(code); echo "http://$(server_ip):$(port)/${c:+$c/}"; }
+tls_port() { sed -n 's/^BS_HTTP_TLS_LISTEN=.*://p' "$ENV" 2>/dev/null | tail -1; }
+# panel_domain: the admin panel domain saved in the panel (local database only).
+panel_domain() {
+  local dsn pg
+  dsn=$(sed -n 's/^BS_DATABASE_URL=//p' "$ENV" 2>/dev/null | tail -1)
+  case "$dsn" in *host=/var/run/postgresql*) ;; *) return 0 ;; esac
+  pg=$(printf '%s' "$dsn" | sed -n 's/.*port=\([0-9]*\).*/\1/p')
+  runuser -u postgres -- psql -p "${pg:-5432}" -d bitstream -qtA -c "SELECT value#>>'{}' FROM settings WHERE key='domains.admin_panel'" 2>/dev/null || true
+}
+# show_links: the addresses that open the panel now.
+show_links() {
+  local c d t; c=$(code); d=$(panel_domain); t=$(tls_port)
+  if [ -n "$d" ]; then
+    if [ -n "$t" ]; then echo "Panel: https://$d:$t/${c:+$c/}"; else echo "Panel: http://$d:$(port)/${c:+$c/}"; fi
+    echo "By IP (only if the domain is down, after 'bs-access allow <your IP>'): $(address)"
+  else
+    echo "Panel: $(address)"
+  fi
+}
 
 case "${1:-}" in
   allow)
@@ -77,7 +97,9 @@ case "${1:-}" in
       systemctl restart bs-control
       echo "New access code. The old address no longer opens the panel."
     fi
-    echo "Panel: $(address)" ;;
+    show_links ;;
+  link)
+    show_links ;;
   myip)
     set -- ${SSH_CLIENT:-}; [ -n "${1:-}" ] && echo "$1" || die "not in an SSH session" ;;
   *)

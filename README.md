@@ -132,6 +132,12 @@ the database and Redis (or connects yours), puts streaming on this server if
 you want, turns on the firewall and connects Cloudflare. It explains each
 choice as you go. Add more servers later from the panel.
 
+To see the panel address again, with its access code, run on the server:
+
+```bash
+sudo bs-access code
+```
+
 The installer downloads the release from the
 [Releases](https://github.com/bitstreamott/bitstream/releases) of this
 repository and checks each file against the release `SHA256SUMS`. It has two

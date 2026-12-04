@@ -182,7 +182,8 @@ fi
 
 # --- environment checks -------------------------------------------------------
 
-. /etc/os-release
+# Read in a subshell: os-release sets VERSION, which would replace --version.
+IFS='|' read -r ID VERSION_ID VERSION_CODENAME PRETTY_NAME <<<"$(. /etc/os-release; echo "${ID:-}|${VERSION_ID:-}|${VERSION_CODENAME:-}|${PRETTY_NAME:-}")"
 case "${ID}:${VERSION_ID}" in
   ubuntu:22.04|ubuntu:24.04|debian:12) ;;
   ubuntu:26.04) warn "Ubuntu 26.04 is not tested yet" ;;
@@ -513,15 +514,19 @@ setup_postgres() {
   local fresh=0
   if ! command -v pg_lsclusters >/dev/null || [ -z "$(pg_lsclusters -h 2>/dev/null)" ]; then
     apt_install gnupg lsb-release
-    if ! apt-cache show postgresql-16 >/dev/null 2>&1; then
-      log "adding the PostgreSQL apt repository (PGDG) for version 16"
+    if ! apt-cache show postgresql-18 >/dev/null 2>&1; then
+      log "adding the PostgreSQL apt repository (PGDG) for version 18"
       install -d /usr/share/postgresql-common/pgdg
       curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+      # apt checks signatures as the _apt user: the key must be world readable
+      # (bs-setupd runs with a strict umask).
+      chmod 0644 /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
       echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
         >/etc/apt/sources.list.d/pgdg.list
+      chmod 0644 /etc/apt/sources.list.d/pgdg.list
       APT_UPDATED=0
     fi
-    apt_install postgresql-16
+    apt_install postgresql-18
     fresh=1
   else
     log "reusing existing PostgreSQL: $(pg_lsclusters -h | awk '{print $1"/"$2" port "$3" "$4}' | head -1)"
@@ -539,7 +544,7 @@ setup_postgres() {
     [ "$PG_PORT_OPT" -ge 1024 ] && [ "$PG_PORT_OPT" -le 65535 ] || die "--pg-port: use a number from 1024 to 65535"
     PG_PORT=$PG_PORT_OPT
   fi
-  [ "${PG_VER%%.*}" -ge 14 ] || warn "PostgreSQL $PG_VER is older than tested (16)"
+  [ "${PG_VER%%.*}" -ge 14 ] || warn "PostgreSQL $PG_VER is older than tested (18)"
 
   # Memory: Postgres shares the box with Redis, bs-control and often bs-node
   # (ring buffers). shared_buffers 1/4 of RAM alone, 1/8 when a node runs here.
@@ -793,7 +798,9 @@ fetch_geoip() {
 
 setup_node_env() {
   local f=$PREFIX/etc/node.env
-  env_set "$f" BS_LISTEN ":8090"
+  # Viewers on the standard ports (80 and 443), so links carry no port. An
+  # install that already has ports keeps them.
+  [ -n "$(env_get "$f" BS_LISTEN)" ] || env_set "$f" BS_LISTEN ":80"
   env_set "$f" BS_STATE_DIR "$PREFIX/data/node"
   env_set "$f" BS_WORK_DIR "$PREFIX/data/node/work"
   # The unit is ProtectSystem=strict: the built-in /var/lib default is read-only.
@@ -803,7 +810,7 @@ setup_node_env() {
   elif [ "$ROLE" = both ] && [ -z "$(env_get "$f" BS_CONTROL_URL)" ]; then env_set "$f" BS_CONTROL_URL "https://127.0.0.1:8443"; fi
   [ -n "$JOIN_TOKEN" ] && env_set "$f" BS_JOIN_TOKEN "$JOIN_TOKEN"
   # HTTPS for viewers: the control pushes certificates over the node channel.
-  [ -n "$(env_get "$f" BS_LISTEN_TLS)" ] || env_set "$f" BS_LISTEN_TLS ":8091"
+  [ -n "$(env_get "$f" BS_LISTEN_TLS)" ] || env_set "$f" BS_LISTEN_TLS ":443"
   env_set "$f" BS_TUNE_DIR "$PREFIX/data/tune"
   [ -n "$NODE_DOMAIN" ] && env_set "$f" BS_PUBLIC_HOST "$NODE_DOMAIN"
   [ -n "$PORT_MBPS" ] && env_set "$f" BS_PORT_MBPS "$PORT_MBPS"
@@ -944,9 +951,12 @@ setup_firewall() {
     for p in "$(panel_port)" $(tls_port) 8443; do ufw allow "$p/tcp" comment 'bitstream control' >/dev/null; done
   fi
   if has_role node; then
-    # 8090 HTTP and 8091 HTTPS for viewers, 80 for ACME http-01 on a lone node.
+    # The viewer ports of node.env (80 and 443 on new installs).
     # Extra ports set later in the panel need: ufw allow <port>/tcp
-    for p in 80 8090 8091; do ufw allow "$p/tcp" comment 'bitstream node' >/dev/null; done
+    local nf=$PREFIX/etc/node.env np
+    for np in "$(env_get "$nf" BS_LISTEN)" "$(env_get "$nf" BS_LISTEN_TLS)"; do
+      np=${np##*:}; [ -n "$np" ] && ufw allow "$np/tcp" comment 'bitstream node' >/dev/null
+    done
   fi
   has_role license && ufw allow 8070/tcp comment 'bitstream license' >/dev/null
   if [ "$FIREWALL" = on ] && ! ufw status | grep -q "Status: active"; then
