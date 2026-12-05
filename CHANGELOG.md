@@ -3,6 +3,55 @@
 Notable changes to the Bitstream releases. Versions follow the tags in
 bitstreamott/core, published as Releases here.
 
+## v0.3.0 (2026-12-05)
+
+Changes since v0.2.0.
+
+### Panel and servers
+
+**New**
+
+- Raw access log and PostgreSQL log, LLOD with ffmpeg, client_url from the domains plan, streaming proxy kept from setup
+- node: Fingerprint draws a text on one live viewer for 10 seconds, as XC_VM
+
+**Fixed**
+
+- health: Admin 2FA check links to the admin profile
+- domains: Warn when streaming hosts are not proxied, save panel and client URLs from the plan, DNS warnings as codes
+
+### Web panel
+
+**New**
+
+- Raw logs page, LLOD with or without ffmpeg, required streaming address with proxy on, login texts until branded, links on the domain ([5dcd483](https://github.com/bitstreamott/web/commit/5dcd48331fdb91d580f6b6513f140460e6f9051d))
+- connections: Fingerprint dialog on live channels and clients ([8645072](https://github.com/bitstreamott/web/commit/8645072b8123f10b3a252234143c72140dbd2933))
+
+**Fixed**
+
+- ui: 2FA links open the admin profile, Made with Bitstream moves to the page footer, Lines menu reads Clients, clearer security hints ([84a4ebc](https://github.com/bitstreamott/web/commit/84a4ebc8233edeff1659430c0639c4e64de8d12e))
+- ui: Clearer texts and names across the panel, fingerprint page, timezone list, backup presets, safer mass delete ([552c9ed](https://github.com/bitstreamott/web/commit/552c9ed5faf902b5a1088b016d9608023b133e55))
+
+### Installer
+
+**New**
+
+- deploy: Bs-control reads the PostgreSQL log (adm group) for the raw logs page ([db2457f](https://github.com/bitstreamott/bitstream/commit/db2457f37809fdefce77d754d89550c8dc8f5a98))
+
+### API contracts
+
+**Fixed**
+
+- domains: Streaming hosts must be proxied; DNS warnings are codes ([300c3c3](https://github.com/bitstreamott/spec/commit/300c3c37e8d113495b99cf81d6c9cfd7f6095717))
+
+**New**
+
+- connections: Fingerprint endpoint draws a text on live viewers ([1316345](https://github.com/bitstreamott/spec/commit/1316345de60d79c136f94ea87aa7859f0084f433))
+
+**New**
+
+- admin: Raw access and PostgreSQL logs, LLOD with ffmpeg mode, imports always on demand ([9ea7556](https://github.com/bitstreamott/spec/commit/9ea7556e9012eb718ba6fcefc6d5a3dfd175237a))
+
+
 ## v0.2.0 (2026-12-05)
 
 Changes since v0.1.2.
