@@ -12,7 +12,7 @@ Changes since v0.2.0.
 **New**
 
 - Raw access log and PostgreSQL log, LLOD with ffmpeg, client_url from the domains plan, streaming proxy kept from setup
-- node: Fingerprint draws a text on one live viewer for 10 seconds, as XC_VM
+- node: Fingerprint draws a text on the picture of live viewers for 10 seconds
 
 **Fixed**
 
@@ -46,9 +46,6 @@ Changes since v0.2.0.
 **New**
 
 - connections: Fingerprint endpoint draws a text on live viewers ([1316345](https://github.com/bitstreamott/spec/commit/1316345de60d79c136f94ea87aa7859f0084f433))
-
-**New**
-
 - admin: Raw access and PostgreSQL logs, LLOD with ffmpeg mode, imports always on demand ([9ea7556](https://github.com/bitstreamott/spec/commit/9ea7556e9012eb718ba6fcefc6d5a3dfd175237a))
 
 
