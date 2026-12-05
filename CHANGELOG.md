@@ -7,6 +7,24 @@ bitstreamott/core, published as Releases here.
 
 Changes since v0.1.2.
 
+### Panel and servers
+
+**New**
+
+- Panel branding: name, logo, symbol, tone, login layout and texts, background and a support contact for resellers, applied to the panel page
+
+### Web panel
+
+**New**
+
+- Panel branding: owner's name, logo, tone and login screen ([863c5a2](https://github.com/bitstreamott/web/commit/863c5a24b972a45729fa4daf9bb6b332291c9730))
+
+### API contracts
+
+**New**
+
+- admin: Panel branding endpoints ([6af1bc9](https://github.com/bitstreamott/spec/commit/6af1bc97a4f9d971f2f9ffeda588c6ca3bc9c70f))
+
 
 ## v0.1.2 (2026-12-05)
 
