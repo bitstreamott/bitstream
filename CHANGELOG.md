@@ -3,6 +3,11 @@
 Notable changes to the Bitstream releases. Versions follow the tags in
 bitstreamott/core, published as Releases here.
 
+## v0.2.0 (2026-12-05)
+
+Changes since v0.1.2.
+
+
 ## v0.1.2 (2026-12-05)
 
 Changes since v0.1.1.
