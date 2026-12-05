@@ -3,6 +3,29 @@
 Notable changes to the Bitstream releases. Versions follow the tags in
 bitstreamott/core, published as Releases here.
 
+## v0.1.2 (2026-12-05)
+
+Changes since v0.1.1.
+
+### Panel and servers
+
+**New**
+
+- Node HTTPS only, Always Use HTTPS, Cloudflare redirect cleanup and origin ports, speed test fallback, PostgreSQL 18
+
+### Web panel
+
+**New**
+
+- Node HTTPS only, links that open, streaming on s1 by default, clearer setup texts ([d01809e](https://github.com/bitstreamott/web/commit/d01809eba0170fb3f143e754e4f0fa14a5056a1a))
+
+### API contracts
+
+**New**
+
+- admin: Node https_only, DNS sync reports removed redirects and standard ports ([90d2a57](https://github.com/bitstreamott/spec/commit/90d2a57c2b3fd4025b2ab0e93877f153fb37e3e6))
+
+
 ## v0.1.1 (2026-12-04)
 
 Changes since v0.1.0.
