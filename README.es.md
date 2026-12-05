@@ -109,7 +109,7 @@ Al llegar al 80 % de ese límite de espectadores, o de la subida medida, el pane
 
 ## Próximas metas
 
-- Importar desde paneles XC_VM y XUI.one (líneas, revendedores, canales y películas).
+- Importar desde otros paneles estilo Xtream (líneas, revendedores, canales y películas).
 - Una prueba lado a lado con un panel de la era Xtream Codes, en el mismo servidor.
 - Catch-up y timeshift para todos los canales.
 - Dispositivos MAG y Enigma2, y entrada RTMP.

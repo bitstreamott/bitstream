@@ -109,7 +109,7 @@ Ao chegar a 80 % desse limite de espectadores, ou do upload medido, o painel avi
 
 ## Próximas metas
 
-- Importar de painéis XC_VM e XUI.one (linhas, revendas, canais e filmes).
+- Importar de outros painéis no estilo Xtream (linhas, revendas, canais e filmes).
 - Um teste lado a lado com um painel da era Xtream Codes, no mesmo servidor.
 - Catch-up e timeshift para todos os canais.
 - Aparelhos MAG e Enigma2, e entrada RTMP.

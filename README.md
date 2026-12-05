@@ -110,7 +110,7 @@ At 80 % of that viewer limit, or of the measured upload, the panel warns you. It
 
 ## Roadmap
 
-- Import from XC_VM and XUI.one panels (lines, resellers, channels and movies).
+- Import from other Xtream style panels (lines, resellers, channels and movies).
 - A side by side benchmark against an Xtream Codes era panel on the same server.
 - Catch-up and timeshift for every channel.
 - MAG and Enigma2 devices, and RTMP input.
