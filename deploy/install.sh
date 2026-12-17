@@ -94,9 +94,9 @@ export DEBIAN_FRONTEND=noninteractive
 # to on most VPS, with a scary message). Updated services pick the new
 # libraries up on the next reboot, which the warning below suggests.
 export NEEDRESTART_SUSPEND=1
-apt-get update || die "apt-get update failed. Check the server's internet and apt sources."
+apt-get -o DPkg::Lock::Timeout=600 update || die "apt-get update failed. Check the server's internet and apt sources."
 log "updating system packages (apt-get upgrade, this can take a few minutes)"
-apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade ||
+apt-get -y -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade ||
   die "apt-get upgrade failed. See the messages above."
 [ -f /var/run/reboot-required ] && warn "the update needs a reboot. Bitstream works now; reboot when it suits you."
 
