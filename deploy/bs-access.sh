@@ -10,6 +10,9 @@
 #   bs-access code              the panel address with its access code
 #                               (also: bs-access link)
 #   bs-access code new          a new access code (the old address stops working)
+#   bs-access tailscale off     admins may sign in from anywhere again (turns off
+#                               "Admins only through Tailscale")
+#   bs-access tailscale         show whether that rule is on
 #
 # An allowed IP gets past the panel lockdown, the "only by domain" rule and the
 # panel IP list, on http://<server IP>:<panel port>. Sign in still needs the
@@ -62,6 +65,14 @@ panel_domain() {
   pg=$(printf '%s' "$dsn" | sed -n 's/.*port=\([0-9]*\).*/\1/p')
   runuser -u postgres -- psql -p "${pg:-5432}" -d bitstream -qtA -c "SELECT value#>>'{}' FROM settings WHERE key='domains.admin_panel'" 2>/dev/null || true
 }
+# psql_local: run SQL on the local panel database (peer login as postgres).
+psql_local() {
+  local dsn pg
+  dsn=$(sed -n 's/^BS_DATABASE_URL=//p' "$ENV" 2>/dev/null | tail -1)
+  case "$dsn" in *host=/var/run/postgresql*) ;; *) die "the panel database is not local" ;; esac
+  pg=$(printf '%s' "$dsn" | sed -n 's/.*port=\([0-9]*\).*/\1/p')
+  runuser -u postgres -- psql -p "${pg:-5432}" -d bitstream -qtA -v ON_ERROR_STOP=1 -c "$1"
+}
 # show_links: the addresses that open the panel now.
 show_links() {
   local c d t; c=$(code); d=$(panel_domain); t=$(tls_port)
@@ -100,8 +111,22 @@ case "${1:-}" in
     show_links ;;
   link)
     show_links ;;
+  tailscale)
+    case "${2:-}" in
+      off)
+        psql_local "INSERT INTO settings (key, value) VALUES ('security.admin_tailscale_only', 'false')
+          ON CONFLICT (key) DO UPDATE SET value = 'false', updated_by = NULL, updated_at = now()" >/dev/null
+        systemctl restart bs-control
+        echo "Admins may sign in from anywhere again."
+        show_links ;;
+      '')
+        on=$(psql_local "SELECT coalesce((SELECT value::text FROM settings WHERE key='security.admin_tailscale_only'), 'false')")
+        if [ "$on" = true ]; then echo "Admins only through Tailscale: on. Turn it off: bs-access tailscale off"
+        else echo "Admins only through Tailscale: off."; fi ;;
+      *) die "use: bs-access tailscale [off]" ;;
+    esac ;;
   myip)
     set -- ${SSH_CLIENT:-}; [ -n "${1:-}" ] && echo "$1" || die "not in an SSH session" ;;
   *)
-    sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
