@@ -3,6 +3,176 @@
 Notable changes to the Bitstream releases. Versions follow the tags in
 bitstreamott/core, published as Releases here.
 
+## v0.4.0 (2026-12-19)
+
+Changes since v0.3.0.
+
+### Panel and servers
+
+**New**
+
+- imports: Read Xtream compatible playlists through player_api, reuse the preview, keep provider metadata
+- clientapi: Serve provider images from the client domain, drop default ports, faster playlist
+- vod: Servers per movie and series, direct stream proxy, episode TMDB id and delivery
+- cloudflare: Several domains per account; servers get their subdomain in each domain that covers them
+- cloudflare: List order sets each server's main domain
+- Panel and client API answer on every panel domain
+- Record the domain of each connection and split the client IP check for VOD
+- Test Cloudflare and add missing domains before saving domains
+- Move viewers off a server domain that stops working
+- Sincronizador, provider sources copied on a schedule
+- Series list says how its episodes play
+- Fixed VOD speed cap, dropped packets, connection search by ISP and ASN
+- GET /sync/sources/{id}/added lists what the last sync created
+- AI resolves the TMDB review queue
+- Warm backup per channel (hot standby with instant switch and weekly hours)
+- Log the pause and limit when the warm backup takes over
+- Warm backup without a freeze: 4 s delay, splice from the stop point, clock carried over, channel always on
+- Warm backup delay and minimum pause as panel settings; cut off the old input at once on a switch
+- 24/7 channels play by the clock since the last list change; precheck of item formats and exact lengths; saving never blocks on formats
+- Network options per source (HTTP or SOCKS5 proxy, local IP or interface, DNS server, DNS over HTTPS); channel list sorts by uptime
+
+**Fixed**
+
+- imports: Migration from another panel at /imports/panel; comments and docs name no third-party panel
+- imports: Read the M3U list when the provider player_api does not answer
+- node: HTTPS answers HTTP/1.1 only
+- A revoked API key can be deleted
+- TMDB bulk match rebuilds the client catalog once a minute, not per item
+- TMDB bulk match refreshes the client catalog every 5 minutes
+- Two screens on the same live channel from one IP no longer close each other
+- AI settings save says why the provider refused the test
+- Never answer 502 or 504, behind Cloudflare they hide the error
+- Warm backup learns a source for 30 s before an instant switch and caps switches
+- Warm backup splices sources whose program differs only in descriptors; log the viewer gap
+- Warm backup drops the cut last frame of the failed source before the splice
+- Warm backup waits for what viewers still hold before switching; a failed source is no backup for 30 s
+- Size the channel buffer from the recent bitrate peak, so sources that send in blocks do not make viewers skip
+- A warm backup between two blocks can still take over
+- Warm backup default delay is 8 s; channel list shows warm channels live with their viewers
+- Channel list reads every node's state; On air and backup filters match the top counts; node stats for the rows on screen
+- Node counts channel restarts over the last 24 h
+- Saving a channel no longer restarts it; a new input is used on the next start or restart
+
+### Web panel
+
+**New**
+
+- New panel theme with Manrope, white rounded cards and solid menu highlight ([9cc99ed](https://github.com/bitstreamott/web/commit/9cc99edc8fccec24da13178d64cd1885155b11e5))
+- vod: Episode delivery modes, series-wide delivery, VOD servers, player_api import options, colored menu icons ([ef0c0d1](https://github.com/bitstreamott/web/commit/ef0c0d1a7f1ef99f01e04f940a3828d318218e4b))
+- cloudflare: Domain list in Settings > Cloudflare, panel and servers per domain; spec v0.17.0 ([1292934](https://github.com/bitstreamott/web/commit/12929341d8f2f3a4458241ae5490ec149d9fb0e1))
+- cloudflare: Move domains up and down; spec v0.17.1 ([6143ba8](https://github.com/bitstreamott/web/commit/6143ba808b913a31675e06f3d1e14556b841bd55))
+- Connections, domains, security and settings screens ([6698889](https://github.com/bitstreamott/web/commit/669888928a5b4bd46e3a4fa48a4a64edc72e2a41))
+- Sincronizador, provider sources copied on a schedule ([165605b](https://github.com/bitstreamott/web/commit/165605bde31e1395677e0b00dedad9f69d2ccff2))
+- TMDB and delivery icons in the movie and series lists ([ffd1773](https://github.com/bitstreamott/web/commit/ffd17731241cdd6cff6ba3756d83b320348abcc4))
+- VOD speed cap in Mb/s, dropped packets and a wide view for machines ([b1b3423](https://github.com/bitstreamott/web/commit/b1b342354b7bf757dcc2d25e836a15eb4510bd31))
+- Sync page lists what the last sync added ([2ff0bf6](https://github.com/bitstreamott/web/commit/2ff0bf69a7d35a376861b52addb8e1ef49b6ef25))
+- Review TMDB matches with AI ([37025db](https://github.com/bitstreamott/web/commit/37025dba5ddfac970aabc6207f1d057c68b785a4))
+- AI settings suggest current models per provider ([fcae604](https://github.com/bitstreamott/web/commit/fcae604b5c40e4c7aadad65a8df796f436d3d6a3))
+- Warm backup option, hours and source check in the channel editor ([a90fe80](https://github.com/bitstreamott/web/commit/a90fe8054f62ca629bfd7c62b23edee6336a42d7))
+- Warm backup text says the channel stays on with a 4 s delay ([69ebced](https://github.com/bitstreamott/web/commit/69ebced5ee7c6ae4cd32fe9c6ed534680b016377))
+- Warm backup delay and minimum pause in streaming settings ([b16ff52](https://github.com/bitstreamott/web/commit/b16ff52e717d2f6b09451c63040e6fde28090e99))
+- Uptime tooltip shows restarts in 24 h; amber only above 7 restarts, a backup source stays green ([848eb51](https://github.com/bitstreamott/web/commit/848eb518cc3caa98bca04667d27b670f2357d123))
+- 24/7 channel precheck in the editor ([aa70308](https://github.com/bitstreamott/web/commit/aa70308f4d764490a09bb37b256181474628f3c4))
+- Network options per source; sort channels by uptime ([78bea34](https://github.com/bitstreamott/web/commit/78bea34cb61232380f7df05b38e797f48d2c643e))
+
+**Fixed**
+
+- ui: Texts and links name no third-party panel; spec v0.15.0 ([3a020d4](https://github.com/bitstreamott/web/commit/3a020d46f96db4d8aefbdefdf68d0b8714aaf3f6))
+- Watching count opens connections filtered by that channel; live uptime ticks in the connections time box ([cf72d18](https://github.com/bitstreamott/web/commit/cf72d18bfe70be02b9d8183768a161b2be885e5e))
+- Remove the separate fingerprint page from the menu ([c541e3d](https://github.com/bitstreamott/web/commit/c541e3d2e2af76e6ad1ced0634894c314037aecd))
+- Warm backup hint points to the delay setting (default 8 s) ([93ccd57](https://github.com/bitstreamott/web/commit/93ccd57d840f883e0b4ddfc859db9849498e5196))
+- Channel list filters On air and Using backup, stats for every row on screen ([876d887](https://github.com/bitstreamott/web/commit/876d887e2976005c2f91aa590061d5b50c63cdef))
+- Plain save no longer warns about a restart ([41efb77](https://github.com/bitstreamott/web/commit/41efb77031c29b9e9e9cd759b916a9ee123b2055))
+
+### Installer
+
+**Fixed**
+
+- readme: Import line names no third-party panel ([4c8fc5e](https://github.com/bitstreamott/bitstream/commit/4c8fc5eaa922216f6efcdd3e7a1ce49a886efda9))
+- deploy: Wait for the apt lock instead of failing during install and provision ([8582d62](https://github.com/bitstreamott/bitstream/commit/8582d62d0ec4eb6472a2057c738b1c8a60d48725))
+
+### API contracts
+
+**New**
+
+- Source network options, uptime in stream health and uptime sort ([b9de79d](https://github.com/bitstreamott/spec/commit/b9de79df177721a5578d7d925c344aaa0204577e))
+
+**New**
+
+- Created channel precheck, exact item length ([d7d8995](https://github.com/bitstreamott/spec/commit/d7d8995315bc4a0df32cdd8865fc2558897c4196))
+
+**New**
+
+- Live and backup health filters, stream_ids on node streams ([8e7d158](https://github.com/bitstreamott/spec/commit/8e7d158c7e67606bdea70800197e6075b8dc19b8))
+
+**Fixed**
+
+- Warm backup default delay is 8 s ([285ddf5](https://github.com/bitstreamott/spec/commit/285ddf5f972d380221d9dddfded3c57bed4b11c6))
+
+**New**
+
+- Warm backup delay and minimum pause settings ([9f3da4a](https://github.com/bitstreamott/spec/commit/9f3da4a4ba5c1ffbc9d595bbb3de139941480ccc))
+
+**New**
+
+- Warm backup per channel (hot_standby, schedule, standby state) ([38b6928](https://github.com/bitstreamott/spec/commit/38b6928254b6937739ea0b0b275b350322ff7804))
+
+**Fixed**
+
+- Upstream failures answer 503, never 502 ([7479149](https://github.com/bitstreamott/spec/commit/747914972f8bfe01f2c98fb23fc6cc3941b827a7))
+
+**Fixed**
+
+- PATCH /ai/settings answers 422 ai_request_rejected when the provider refuses the test ([c51595f](https://github.com/bitstreamott/spec/commit/c51595fac23e66b7840bf3288f68a8ac739d7e11))
+
+**New**
+
+- TMDB review with AI ([9129f86](https://github.com/bitstreamott/spec/commit/9129f869f2cca0de2c492d418c07eabe84a6c948))
+
+**New**
+
+- List what the last sync of a source created ([6de682d](https://github.com/bitstreamott/spec/commit/6de682d15327ec3e679d8fdff2313e994eec401f))
+
+**New**
+
+- Fixed VOD speed cap, dropped packets per machine, wider connection search ([af0af42](https://github.com/bitstreamott/spec/commit/af0af42fc74822046eac149b50e3966f30482cf1))
+
+**New**
+
+- Series.delivery, how its episodes play ([054f8e9](https://github.com/bitstreamott/spec/commit/054f8e9d05f058f163997cff862cc8e43b56d1b2))
+
+**New**
+
+- Content sync sources ([c00cf57](https://github.com/bitstreamott/spec/commit/c00cf57d274c8d52aea506ddf2ee684a5a35b223))
+
+**New**
+
+- Domain per connection, VOD IP check, format filter, Cloudflare prepare, domain alerts ([143eb40](https://github.com/bitstreamott/spec/commit/143eb40ee5ccc45512ad923408e351307edcf5ce))
+
+**New**
+
+- cloudflare: Domain list order picks each server's main domain ([cc91aa9](https://github.com/bitstreamott/spec/commit/cc91aa919676122a9e8b91e485b4780debac8754))
+
+**New**
+
+- cloudflare: Several domains of one account, each covering the panel and chosen servers ([e63a0a7](https://github.com/bitstreamott/spec/commit/e63a0a7737d558d63b731b037b631375d78d8019))
+
+**New**
+
+- vod: Player_api import, preview reuse, VOD servers, episode delivery and TMDB id, image cache ([7a9d26d](https://github.com/bitstreamott/spec/commit/7a9d26dba304c612d7d0cb6f0fa09b0da013144d))
+
+**Fixed**
+
+- imports: Migration endpoint is /imports/panel; descriptions name no third-party panel ([0a4106f](https://github.com/bitstreamott/spec/commit/0a4106f376192b235468ea9cac8e9f9c29c268e5))
+
+### Docs
+
+**Fixed**
+
+- docs: Improvements page and guides name no third-party panel ([afff5f3](https://github.com/bitstreamott/docs/commit/afff5f3b0cf111108f1261d638a4ddc51c154fa8))
+
+
 ## v0.3.0 (2026-12-05)
 
 Changes since v0.2.0.
