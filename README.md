@@ -88,8 +88,27 @@ watches, so you can register many more. With higher bitrates the numbers go down
 the same as nginx, with 0 reconnects. Live channels went from 62 % to **32 %** of one core per Gb/s after
 batching writes. The panel proxy (`bs-edge`) runs in **14 to 19 MB** of memory.
 
-> A side by side run against an Xtream Codes era panel on the same server is planned. Until then, the table
-> above compares designs, and the numbers are ours.
+**Against an Xtream Codes era panel, two real servers** (December 2026). Both serve real channels and real
+viewers on a 10 Gb/s network card. We measured both at the same moment, over 10 seconds, without adding test
+traffic:
+
+| Measured | XUI One | Bitstream |
+|---|---|---|
+| CPU | 24 cores, Xeon E5-2650 v4 | 64 cores, Xeon Gold 6142 |
+| Channels running (ffmpeg) | 357 | 287 |
+| Download from sources | 1,028 Mb/s | 901 Mb/s |
+| Upload to viewers | 569 Mb/s | 702 Mb/s |
+| CPU in use | 21 % of 24 cores, about **5.0 cores** | 2.5 % of 64 cores, about **1.6 cores** |
+| CPU per Gb/s of traffic (download plus upload) | about **3.2 cores** | about **1.0 core** |
+| CPU per channel running | about 0.014 of one core | about 0.006 of one core |
+| Memory per ffmpeg | about 16 MB | about 41 MB |
+| Other processes | PHP about 16 GB, MySQL about 10 GB | node about 4.8 GB, panel about 0.5 GB, PostgreSQL about 6 GB |
+
+For the same traffic, Bitstream used about **3 times less CPU**. The Gold 6142 is about 20 % faster per core,
+so a fair difference is about 2.5 times. Bitstream ffmpeg uses more memory per channel; both servers stay far from
+their memory limit. Memory is summed per process, so memory shared between processes is counted more than once. This is not a lab test: the
+servers, the channels and the viewers are different, and it is one short measurement. A run of both panels on
+the same server, with the same channels, is still planned.
 
 ## How much a server can take
 
