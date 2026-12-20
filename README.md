@@ -76,11 +76,11 @@ real channels and real viewers, measured over 10 seconds:
 | Download from sources | 903 Mb/s, about 3.2 Mb/s per channel |
 | Upload to viewers | 701 Mb/s, about 3.1 Mb/s per viewer |
 | CPU, whole server | about 3 % (about 2 of 64 cores), about 0.008 of one core per channel |
-| Memory | 12 GB of 187 GB in use for the whole server, about 42 MB per channel |
+| Memory | 13 GB of 187 GB in use: about 4 GB without channels, plus about 30 MB per channel |
 
 From these numbers, keeping 20 % of the 10 Gb/s spare, this server can take about **2,500 channels running at the
 same time** (download side) and about **2,500 viewers** (upload side). Those 2,500 channels would use about
-20 cores and about 105 GB of memory. The network card runs out first. On-demand channels only count while someone
+20 cores and about 80 GB of memory. The network card runs out first. On-demand channels only count while someone
 watches, so you can register many more. With higher bitrates the numbers go down in the same proportion: at
 6 Mb/s per channel, about 1,300 channels. This is an estimate from one measurement, not a load test up to the limit.
 
@@ -103,14 +103,19 @@ traffic:
 | CPU per channel running | about 0.014 of one core | about 0.006 of one core |
 | ffmpeg version | 4.0 (2018) | 8.x |
 | Memory of each channel's own ffmpeg (not shared) | about **4.5 MB** | about **14 MB** |
-| Memory of the panel and delivery | PHP (568 processes) about **16 GB** | panel about **0.5 GB**, node about **4.8 GB** |
-| Memory of the database | MySQL about **10 GB** | PostgreSQL about **6 GB** |
-| Panel plus delivery plus database | about **26 GB** | about **11 GB** |
+| Live segments kept in memory | about **63 MB** per channel (10 s segments in RAM) | about **16 MB** per channel (node buffer) |
+| Memory of the panel and delivery | PHP about **8.3 GB** | panel about **0.4 GB**, node about **4.7 GB** |
+| Memory of the database | MySQL about **10 GB** | PostgreSQL about **0.8 GB** |
+| **Total memory in use now** | about **46 GB** of 64 GB, 362 channels | about **13 GB** of 187 GB, 288 channels |
+| **Estimate for 1,000 live channels** | about **85 GB** (more than this server has) | about **34 GB** |
 
 For the same traffic, Bitstream used about **3 times less CPU**. The Gold 6142 is about 20 % faster per core,
 so a fair difference is about 2.5 times. Outside ffmpeg, Bitstream used less than half the memory: the panel is
-one Go process instead of hundreds of PHP processes. Memory of the panel and the database is summed per process,
-so memory shared between processes is counted more than once on both sides.
+one Go process instead of hundreds of PHP processes. Memory shared between processes is counted once.
+The estimate for 1,000 channels takes what each channel uses (ffmpeg plus its live segments) times 1,000,
+plus what the server uses without channels (about 20 GB for XUI One, about 4 GB for Bitstream), with about
+the same number of viewers as today. The XUI One segments are the largest part: it keeps 6 segments of
+10 seconds of each channel in memory.
 
 This is not a lab test: the servers, the channels and the viewers are different, and it is one short
 measurement. A run of both panels on the same server, with the same channels, is still planned.
