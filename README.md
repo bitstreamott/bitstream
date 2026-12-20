@@ -66,6 +66,24 @@ Every viewer starts on a keyframe, from a short buffer kept in memory.
 The network card runs out first. In our loopback test, 2 CPU cores sent 14.5 Gb/s of live channels with no viewer dropped or behind.
 At 3 Mb/s that is about 4,800 viewers. These numbers are an estimate from that test. A new test at 3 Mb/s will confirm them.
 
+**A real server in production** (December 2026): 64 CPU cores, 187 GB of memory, a 10 Gb/s network card,
+real channels and real viewers, measured over 10 seconds:
+
+| Measured | Value |
+|---|---|
+| Channels running | 286 |
+| Viewers connected | about 227 |
+| Download from sources | 903 Mb/s, about 3.2 Mb/s per channel |
+| Upload to viewers | 701 Mb/s, about 3.1 Mb/s per viewer |
+| CPU, whole server | about 3 % (about 2 of 64 cores), about 0.008 of one core per channel |
+| Memory | 12 GB of 187 GB in use for the whole server, about 42 MB per channel |
+
+From these numbers, keeping 20 % of the 10 Gb/s spare, this server can take about **2,500 channels running at the
+same time** (download side) and about **2,500 viewers** (upload side). Those 2,500 channels would use about
+20 cores and about 105 GB of memory. The network card runs out first. On-demand channels only count while someone
+watches, so you can register many more. With higher bitrates the numbers go down in the same proportion: at
+6 Mb/s per channel, about 1,300 channels. This is an estimate from one measurement, not a load test up to the limit.
+
 **CPU against nginx**, 1,000 viewers of movies at 5 Mb/s over HTTP: Bitstream uses **15 % of one core per Gb/s**,
 the same as nginx, with 0 reconnects. Live channels went from 62 % to **32 %** of one core per Gb/s after
 batching writes. The panel proxy (`bs-edge`) runs in **14 to 19 MB** of memory.
