@@ -106,13 +106,13 @@ traffic:
 | Live segments kept in memory | about **63 MB** per channel (10 s segments in RAM) | about **16 MB** per channel (node buffer) |
 | Memory of the panel and delivery | PHP about **8.3 GB** | panel about **0.4 GB**, node about **4.7 GB** |
 | Memory of the database | MySQL about **10 GB** | PostgreSQL about **0.8 GB** |
-| **Total memory in use now** | about **46 GB** of 64 GB, 362 channels | about **13 GB** of 187 GB, 288 channels |
-| **Estimate for 1,000 live channels** | about **85 GB** (more than this server has) | about **34 GB** |
+| **Memory estimate for 1,000 live channels** | about **85 GB** | about **34 GB** |
+| **CPU estimate for 1,000 live channels** | about **14 cores** | about **6 cores** |
 
 For the same traffic, Bitstream used about **3 times less CPU**. The Gold 6142 is about 20 % faster per core,
 so a fair difference is about 2.5 times. Outside ffmpeg, Bitstream used less than half the memory: the panel is
 one Go process instead of hundreds of PHP processes. Memory shared between processes is counted once.
-The estimate for 1,000 channels takes what each channel uses (ffmpeg plus its live segments) times 1,000,
+The estimates for 1,000 channels take the CPU per channel above times 1,000, and for memory what each channel uses (ffmpeg plus its live segments) times 1,000,
 plus what the server uses without channels (about 20 GB for XUI One, about 4 GB for Bitstream), with about
 the same number of viewers as today. The XUI One segments are the largest part: it keeps 6 segments of
 10 seconds of each channel in memory.
