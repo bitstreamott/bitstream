@@ -101,17 +101,36 @@ traffic:
 | CPU in use | 21 % of 24 cores, about **5.0 cores** | 2.5 % of 64 cores, about **1.6 cores** |
 | CPU per Gb/s of traffic (download plus upload) | about **3.2 cores** | about **1.0 core** |
 | CPU per channel running | about 0.014 of one core | about 0.006 of one core |
-| Memory per ffmpeg | about 16 MB | about 41 MB |
+| ffmpeg version | 4.0 (2018) | 8.x |
+| Memory of each channel's own ffmpeg (not shared) | about **4.5 MB** | about **14 MB** |
 | Memory of the panel and delivery | PHP (568 processes) about **16 GB** | panel about **0.5 GB**, node about **4.8 GB** |
 | Memory of the database | MySQL about **10 GB** | PostgreSQL about **6 GB** |
 | Panel plus delivery plus database | about **26 GB** | about **11 GB** |
 
 For the same traffic, Bitstream used about **3 times less CPU**. The Gold 6142 is about 20 % faster per core,
 so a fair difference is about 2.5 times. Outside ffmpeg, Bitstream used less than half the memory: the panel is
-one Go process instead of hundreds of PHP processes. Bitstream ffmpeg uses more memory per channel; both servers stay far from
-their memory limit. Memory is summed per process, so memory shared between processes is counted more than once. This is not a lab test: the
-servers, the channels and the viewers are different, and it is one short measurement. A run of both panels on
-the same server, with the same channels, is still planned.
+one Go process instead of hundreds of PHP processes. Memory of the panel and the database is summed per process,
+so memory shared between processes is counted more than once on both sides.
+
+This is not a lab test: the servers, the channels and the viewers are different, and it is one short
+measurement. A run of both panels on the same server, with the same channels, is still planned.
+
+**Why each Bitstream channel uses more memory.** The ffmpeg program and its libraries are loaded once and shared
+by every channel, so they are not counted above. What each channel adds on its own is about 14 MB with ffmpeg 8.x
+and about 4.5 MB with ffmpeg 4.0. Since version 7, ffmpeg reads the source and writes the output in separate
+threads, with a packet queue between them: 3 threads per channel instead of 1. Those queues and threads are most
+of the difference. For 2,500 channels that is about 35 GB against about 11 GB.
+
+**What ffmpeg 8.x gives in exchange:**
+
+- A slow or stuck output no longer stops the reading of the source, because reading and writing run in their
+  own threads. The channel keeps its buffer full.
+- Seven years of fixes in the HLS, MPEG-TS and HTTP readers, which are the parts a copy-only server uses most.
+- Security fixes. ffmpeg 4.0 no longer gets them, and it opens streams from sources you do not control.
+- Newer formats inside the stream, such as AV1 and newer HEVC and audio profiles, pass through without changes.
+
+If memory matters more than these points on a small server, each channel can use another installed version
+(4.4, 5.1, 6.1 or 7.1) in its settings.
 
 ## How much a server can take
 
