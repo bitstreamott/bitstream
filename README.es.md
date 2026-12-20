@@ -1,6 +1,8 @@
+<p align="center"><img src=".github/assets/banner.png" alt="Bitstream: panel de streaming OTT" width="100%"></p>
+
 # Bitstream
 
-[English](README.md) | [Português](README.pt-BR.md) | **Español**
+[English](README.md) | [Português](README.pt-BR.md) | **Español** | [Русский](README.ru.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [العربية](README.ar.md) | [हिन्दी](README.hi.md) | [Bahasa Indonesia](README.id.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Türkçe](README.tr.md)
 
 <p align="center"><a href="https://bitstreamott.com/get-license"><img src="https://img.shields.io/badge/Obtén%20tu%20licencia%20gratis-bitstreamott.com-1e5a43?style=for-the-badge" alt="Obtén tu licencia gratis" height="36"></a></p>
 
@@ -64,12 +66,76 @@ Cada espectador empieza en un fotograma clave, desde un pequeño búfer guardado
 La tarjeta de red se agota primero. En nuestra prueba en loopback, 2 núcleos de CPU enviaron 14,5 Gb/s de canales en vivo sin ningún espectador caído o atrasado.
 A 3 Mb/s, eso son unos 4.800 espectadores. Estos números son una estimación a partir de esa prueba. Una nueva prueba a 3 Mb/s los confirmará.
 
+**Un servidor real en producción** (diciembre de 2026): 64 núcleos de CPU, 187 GB de memoria, una tarjeta de red de 10 Gb/s,
+canales reales y espectadores reales, medido durante 10 segundos:
+
+| Medido | Valor |
+|---|---|
+| Canales en marcha | 286 |
+| Espectadores conectados | unos 227 |
+| Bajada desde los orígenes | 903 Mb/s, unos 3,2 Mb/s por canal |
+| Subida a los espectadores | 701 Mb/s, unos 3,1 Mb/s por espectador |
+| CPU, servidor completo | cerca de 3 % (unos 2 de 64 núcleos), unos 0,008 de un núcleo por canal |
+| Memoria | 13 GB de 187 GB en uso: unos 4 GB sin canales, más unos 30 MB por canal |
+
+Con estos números, dejando un 20 % de los 10 Gb/s de reserva, este servidor aguanta unos **2.500 canales en marcha al
+mismo tiempo** (lado de la bajada) y unos **2.500 espectadores** (lado de la subida). Esos 2.500 canales usarían unos
+20 núcleos y unos 80 GB de memoria. La tarjeta de red se agota primero. Los canales bajo demanda solo cuentan mientras alguien
+mira, así que puedes registrar muchos más. Con bitrates más altos, los números bajan en la misma proporción: a
+6 Mb/s por canal, unos 1.300 canales. Esto es una estimación a partir de una medición, no una prueba de carga hasta el límite.
+
 **CPU frente a nginx**, 1.000 espectadores de películas a 5 Mb/s por HTTP: Bitstream usa **15 % de un núcleo por Gb/s**,
 igual que nginx, sin ninguna reconexión. Los canales en vivo bajaron de 62 % a **32 %** de un núcleo por Gb/s al
 agrupar las escrituras. El proxy del panel (`bs-edge`) funciona con **14 a 19 MB** de memoria.
 
-> Una prueba lado a lado con un panel de la era Xtream Codes, en el mismo servidor, está planeada. Hasta entonces,
-> la tabla de arriba compara los diseños, y los números son nuestros.
+**Frente a un panel de la era Xtream Codes, dos servidores reales** (diciembre de 2026). Los dos sirven canales reales y
+espectadores reales en una tarjeta de red de 10 Gb/s. Medimos los dos en el mismo momento, durante 10 segundos, sin agregar
+tráfico de prueba:
+
+| Medido | XUI One | Bitstream |
+|---|---|---|
+| CPU | 24 núcleos, Xeon E5-2650 v4 | 64 núcleos, Xeon Gold 6142 |
+| Canales en marcha (ffmpeg) | 357 | 287 |
+| Bajada desde los orígenes | 1.028 Mb/s | 901 Mb/s |
+| Subida a los espectadores | 569 Mb/s | 702 Mb/s |
+| CPU en uso | 21 % de 24 núcleos, unos **5,0 núcleos** | 2,5 % de 64 núcleos, unos **1,6 núcleos** |
+| CPU por Gb/s de tráfico (bajada más subida) | unos **3,2 núcleos** | cerca de **1,0 núcleo** |
+| CPU por canal en marcha | unos 0,014 de un núcleo | unos 0,006 de un núcleo |
+| Versión de ffmpeg | 4.0 (2018) | 8.x |
+| Memoria del ffmpeg de cada canal (no compartida) | unos **4,5 MB** | unos **14 MB** |
+| Segmentos en vivo guardados en memoria | unos **63 MB** por canal (segmentos de 10 s en RAM) | unos **16 MB** por canal (búfer del node) |
+| Memoria del panel y de la entrega | PHP unos **8,3 GB** | panel unos **0,4 GB**, node unos **4,7 GB** |
+| Memoria de la base de datos | MySQL unos **10 GB** | PostgreSQL unos **0,8 GB** |
+| **Estimación de memoria para 1.000 canales en vivo** | unos **85 GB** | unos **34 GB** |
+| **Estimación de CPU para 1.000 canales en vivo** | unos **14 núcleos** | unos **6 núcleos** |
+
+Para el mismo tráfico, Bitstream usó unas **3 veces menos CPU**. El Gold 6142 es cerca de un 20 % más rápido por núcleo,
+así que una diferencia justa es de unas 2,5 veces. Fuera de ffmpeg, Bitstream usó menos de la mitad de la memoria: el panel es
+un proceso Go en lugar de cientos de procesos PHP. La memoria compartida entre procesos se cuenta una vez.
+Las estimaciones para 1.000 canales toman la CPU por canal de arriba por 1.000 y, para la memoria, lo que usa cada canal (ffmpeg más sus segmentos en vivo) por 1.000,
+más lo que el servidor usa sin canales (unos 20 GB en XUI One, unos 4 GB en Bitstream), con más o menos
+el mismo número de espectadores que hoy. Los segmentos de XUI One son la parte más grande: guarda en memoria 6 segmentos de
+10 segundos de cada canal.
+
+Esto no es una prueba de laboratorio: los servidores, los canales y los espectadores son distintos, y es una medición
+corta. Todavía está planeado ejecutar los dos paneles en el mismo servidor, con los mismos canales.
+
+**Por qué cada canal de Bitstream usa más memoria.** El programa ffmpeg y sus bibliotecas se cargan una vez y los comparten
+todos los canales, así que no se cuentan arriba. Lo que cada canal suma por sí solo es unos 14 MB con ffmpeg 8.x
+y unos 4,5 MB con ffmpeg 4.0. Desde la versión 7, ffmpeg lee el origen y escribe la salida en hilos separados,
+con una cola de paquetes entre ellos: 3 hilos por canal en lugar de 1. Esas colas e hilos son la mayor parte
+de la diferencia. Para 2.500 canales, eso son unos 35 GB contra unos 11 GB.
+
+**Lo que ffmpeg 8.x da a cambio:**
+
+- Una salida lenta o trabada ya no detiene la lectura del origen, porque la lectura y la escritura corren cada una en su
+  propio hilo. El canal mantiene su búfer lleno.
+- Siete años de correcciones en los lectores de HLS, MPEG-TS y HTTP, que son las partes que más usa un servidor que solo copia.
+- Correcciones de seguridad. ffmpeg 4.0 ya no las recibe, y abre streams de orígenes que no controlas.
+- Formatos más nuevos dentro del stream, como AV1 y perfiles más nuevos de HEVC y de audio, pasan sin cambios.
+
+Si en un servidor pequeño la memoria importa más que estos puntos, cada canal puede usar otra versión instalada
+(4.4, 5.1, 6.1 o 7.1) en su configuración.
 
 ## Cuánto aguanta un servidor
 
@@ -130,6 +196,12 @@ curl -fsSL https://raw.githubusercontent.com/bitstreamott/bitstream/main/deploy/
 asistente instala la base de datos y Redis (o conecta los tuyos), pone el
 streaming en este servidor si quieres, activa el firewall y conecta Cloudflare.
 Explica cada opción en el camino. Agrega más servidores después, desde el panel.
+
+Para ver de nuevo la dirección del panel, con su código de acceso, ejecuta en el servidor:
+
+```bash
+sudo bs-access code
+```
 
 El instalador descarga el release desde los [Releases](https://github.com/bitstreamott/bitstream/releases)
 de este repositorio y verifica cada archivo con el `SHA256SUMS` del release.
