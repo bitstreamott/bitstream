@@ -102,10 +102,13 @@ traffic:
 | CPU per Gb/s of traffic (download plus upload) | about **3.2 cores** | about **1.0 core** |
 | CPU per channel running | about 0.014 of one core | about 0.006 of one core |
 | Memory per ffmpeg | about 16 MB | about 41 MB |
-| Other processes | PHP about 16 GB, MySQL about 10 GB | node about 4.8 GB, panel about 0.5 GB, PostgreSQL about 6 GB |
+| Memory of the panel and delivery | PHP (568 processes) about **16 GB** | panel about **0.5 GB**, node about **4.8 GB** |
+| Memory of the database | MySQL about **10 GB** | PostgreSQL about **6 GB** |
+| Panel plus delivery plus database | about **26 GB** | about **11 GB** |
 
 For the same traffic, Bitstream used about **3 times less CPU**. The Gold 6142 is about 20 % faster per core,
-so a fair difference is about 2.5 times. Bitstream ffmpeg uses more memory per channel; both servers stay far from
+so a fair difference is about 2.5 times. Outside ffmpeg, Bitstream used less than half the memory: the panel is
+one Go process instead of hundreds of PHP processes. Bitstream ffmpeg uses more memory per channel; both servers stay far from
 their memory limit. Memory is summed per process, so memory shared between processes is counted more than once. This is not a lab test: the
 servers, the channels and the viewers are different, and it is one short measurement. A run of both panels on
 the same server, with the same channels, is still planned.
