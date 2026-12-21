@@ -3,6 +3,179 @@
 Notable changes to the Bitstream releases. Versions follow the tags in
 bitstreamott/core, published as Releases here.
 
+## v0.5.0 (2026-12-21)
+
+Changes since v0.4.0.
+
+### Panel and servers
+
+**New**
+
+- Sync sources with several Xtream accounts, balanced by connections and switched on expiry or failure
+- Legacy admin API compatible with XUI and XC_VM clients such as Sigma, with its own access code, scoped keys and IP allowlist
+- XUI reseller migration, XUI password hashes sign in once, legacy API accepts short reseller passwords with a forced change
+- Admins only through Tailscale, panel without access code over Tailscale, per reseller panel login and XUI migration option
+- Fractional credits (two decimals), install and connect Tailscale from the panel, neutral wording for legacy API clients
+- Count 24/7 channels apart from live channels, list clients newest first
+- 24/7 channels with AI through fixed catalog searches and validated proposals
+- On_demand on mass tools items
+- Switch a warm channel to its backup by hand
+- List the viewers of a whole series on connections
+- Player_api server_info says type Bitstream
+- Player_api server_info shows panel Bitstream OTT and the real version
+- Each legacy API key has its own access code, changed one key at a time
+- Legacy API get_users, user state and delete, packages, single item reads, servers, user, activity and credit logs; reseller renew via edit_line; trials per day 0 is no limit
+- Extra panel domains proxied by another Cloudflare account, checked by DNS and a probe through Cloudflare
+- More Cloudflare accounts; DNS, Origin Rules and dns-01 certificates use each domain's account
+- Sort lines by live connections
+- Player_api answers the path form /player_api/{username}/{password} used by XUI stream providers; logs hide that login
+- Lines list filters by type (restreamer or end client) and live connections (watching, not connected, all screens in use)
+
+**Fixed**
+
+- Setup mode answers unknown API paths with a JSON 404 (wizard buttons lost their colour)
+- Imports never cut a character in half when shortening provider text (sync failed with invalid UTF-8)
+- Log when a full server refuses viewers, typed port speed counts instead of the speed test
+- Player_api no longer tells players which build runs the panel
+- Dashboard counts match the channel list, legacy get_groups, upload uses the typed port, live viewers counted once playing and cut after 30 s without data
+- Newest first orders series by their newest episode, like XUI
+- Extra panel domains also answer the client API
+- Legacy API answers on the client domain too
+- Connection history keeps each session's end reason when a node reports many ends at once
+- Live TS viewers reading at the stream's pace are no longer cut as no_data during a long send; the no-data clock follows the ring
+- Client API answers paths with a doubled leading slash (//player_api.php), sent by apps whose server address ends in a slash
+
+### Web panel
+
+**New**
+
+- Channel list shows the ID first and sorts newest first by default ([c9f327f](https://github.com/bitstreamott/web/commit/c9f327fb410c26226574b0e195c928148d033c86))
+- Legacy API (XUI) keys and settings; sync sources with several Xtream accounts ([e4da9c0](https://github.com/bitstreamott/web/commit/e4da9c02cea1bb280006168ce19a2a2daab0cb86))
+- Sync list shows what a running sync is doing, how far it got and for how long ([12b7e9f](https://github.com/bitstreamott/web/commit/12b7e9f3f30c676f486d9a0fa7166932f513bcb3))
+- Graphite side menu with a colour per section and live counts on channels and connections ([f97a673](https://github.com/bitstreamott/web/commit/f97a6737dc4b2a267ff617abaf04e6b65178871b))
+- XUI reseller migration page, forced new password screen, menu name without the white box ([e92bfae](https://github.com/bitstreamott/web/commit/e92bfaeec90a6dc218ffcfdd0eff02e87ba39fa9))
+- Tailscale page in Security, per reseller panel login switch, XUI migration panel login option ([1e60b60](https://github.com/bitstreamott/web/commit/1e60b6077ff0689b73f5bc14a4695cd036a34df6))
+- Fractional credits, install and connect Tailscale from the panel, loading skeletons on security pages ([6543e5e](https://github.com/bitstreamott/web/commit/6543e5ef735659167b75e75f407135a789042959))
+- 24/7 channels on air in the live strip and menu, uptime clock on the 24/7 list, ID column on clients ([4c8e40d](https://github.com/bitstreamott/web/commit/4c8e40da8ae7f9bd1a39b454aac007cd381f0683))
+- 24/7 channels with AI: create from a list, check, fix, new items, renew ([f5a43fa](https://github.com/bitstreamott/web/commit/f5a43fa8efd8860b54f80bf20edc57f1aaf0605d))
+- Search inside list filters, filters on their own row, on air and viewers in mass edit ([68e1e38](https://github.com/bitstreamott/web/commit/68e1e387f1c38046af1be64194251c3b80671a9f))
+- Mass edit rows select on click and show selection, status column removed ([461e8d2](https://github.com/bitstreamott/web/commit/461e8d27a509c6877791fdde3d82119eab0f6297))
+- Mass edit status pill: on air, on demand or off air ([211a52e](https://github.com/bitstreamott/web/commit/211a52eafb7c7467aa3a9f199549d29d341ff5d9))
+- Switch to backup on warm channels, 24/7 filters, drag and screen selection in mass tools ([cc7ad5f](https://github.com/bitstreamott/web/commit/cc7ad5f1a56e6752a8a13c08f5abb24f02becedd))
+- Click a viewer count to see who is watching in a dialog ([efdcacf](https://github.com/bitstreamott/web/commit/efdcacf4781bcd2414f2598b0130e900046b40b6))
+- Quick tools in tabs, with restart or stop of channels on air or failing ([abd2cfa](https://github.com/bitstreamott/web/commit/abd2cfa5a57feb3aca0191b37824cc69f7135da6))
+- API keys in two equal blocks, Bitstream API and legacy API, and the legacy key shown apart from its URL ([b07eb32](https://github.com/bitstreamott/web/commit/b07eb32bfee4c96fe2bbf1252e990b465d2194d6))
+- Each legacy key shows its own URL and can get a new access code ([52fc324](https://github.com/bitstreamott/web/commit/52fc324ae0827b14a4d07c83f66490c3dad8d2ae))
+- Extra panel domains tab (spec v0.41.0) ([41e3849](https://github.com/bitstreamott/web/commit/41e38495716c7a0fc07f9658e985732fc064b64b))
+- Connect more Cloudflare accounts (spec v0.42.0) ([6c31f05](https://github.com/bitstreamott/web/commit/6c31f050be9b586fad9d404e9a570831c6452ce4))
+- Unique users online in the live strip ([ddcd8f6](https://github.com/bitstreamott/web/commit/ddcd8f6b792580e3d44d03457d1dde8ca2a9925f))
+- Lines list sorts by active connections and screens; live strip bandwidth shows only the icon ([d33f239](https://github.com/bitstreamott/web/commit/d33f239f865d094e035c4c7a02fe043102ba3f23))
+- Lines list shows online as a dot, status as a colored icon and expiry as date with time ([ee20a54](https://github.com/bitstreamott/web/commit/ee20a54c7253d958f6e5b93b8e47688af664ca24))
+- Live connection counts as a green pill; a line's count opens its connections ([52a90d5](https://github.com/bitstreamott/web/commit/52a90d51dcf05127f33d7e0e38a3475d4339a590))
+- Lines list filters by type and live connections ([f4d27fe](https://github.com/bitstreamott/web/commit/f4d27fe557ba63eff67c19b51260e0fd4d8f0f4c))
+
+**Fixed**
+
+- Setup keeps the theme colours; failed certificates offer try again and continue by IP ([211830b](https://github.com/bitstreamott/web/commit/211830b17b71505d8ccbe08fdc40caaa3a4aea58))
+- Going back from an editor restores the list search, filters and page ([143274d](https://github.com/bitstreamott/web/commit/143274df11eae5c9150316618700adaba8fd5a99))
+- The typed port speed counts instead of the speed test ([ee72037](https://github.com/bitstreamott/web/commit/ee72037a761d0bf2c7b6529853be7a3c2355a384))
+- Drag selection follows the mouse wheel and never skips rows ([4399338](https://github.com/bitstreamott/web/commit/4399338121b659aeeb2df49e8d53b81c7eb544a2))
+- List the oldest viewer first in the watchers dialog ([423ab5c](https://github.com/bitstreamott/web/commit/423ab5cfe13b9a4cf9c4af653fc9789432ad504f))
+- Legacy API keys can be created again ([962b430](https://github.com/bitstreamott/web/commit/962b430ed3fb3e5fff0ea239064c07e9c69d85fd))
+- Legacy API texts name only XUI ([d65911c](https://github.com/bitstreamott/web/commit/d65911cc090ca4a95768ed82c871c513b1a7420e))
+- Dashboard alerts for channels off air or on a backup source come from the server, with full counts and filtered links ([214073f](https://github.com/bitstreamott/web/commit/214073fa034c6981b3bd2a3d0a02bfb34724de19))
+- Trials per day 0 means no limit (spec v0.40.0) ([fb7fea5](https://github.com/bitstreamott/web/commit/fb7fea58d239c63d8c345787c0e6a4427fdd9f82))
+- Saving the Cloudflare domain list also writes the records and Origin Rules ([878ea90](https://github.com/bitstreamott/web/commit/878ea90460ab1437cccafebb3573bc14a984da85))
+- Mass tools show a skeleton while air status loads and a Starting state; filters open centered on the current choice ([0961efd](https://github.com/bitstreamott/web/commit/0961efdc7c619617e0733c7bfd118b681cdc6160))
+
+### Installer
+
+**New**
+
+- Bs-access tailscale off turns admin only Tailscale access off ([37582de](https://github.com/bitstreamott/bitstream/commit/37582dea02490373ba44e8376d68286f81a256b4))
+
+### API contracts
+
+**New**
+
+- Lines list filters kind (restreamer, client) and live (online, offline, full) ([7c3ed27](https://github.com/bitstreamott/spec/commit/7c3ed272398020829756be55829d571224f7270e))
+
+**New**
+
+- More Cloudflare accounts, each domain synced with its own account ([6eaebde](https://github.com/bitstreamott/spec/commit/6eaebdece426479fca6a0d2956f59256412c7f8d))
+
+**New**
+
+- Extra panel domains proxied by a Cloudflare account the panel does not manage ([d4c6956](https://github.com/bitstreamott/spec/commit/d4c695661632cb8576ee4b8a4cd3e66f090fcc67))
+
+**New**
+
+- Legacy API reseller, log, server and single item actions; trials per day 0 means no limit ([d325ad0](https://github.com/bitstreamott/spec/commit/d325ad0c57bd56bb4c93ce5a9ca9f79ed33ebdc5))
+
+**New**
+
+- Legacy get_groups and get_group; dashboard alert streams_backup ([fa5992d](https://github.com/bitstreamott/spec/commit/fa5992dedb5b0fda80f5c0259a5cfd6dce331ba1))
+
+**New**
+
+- Each legacy API key has its own access code ([e0e3206](https://github.com/bitstreamott/spec/commit/e0e3206c43715f62379056e34a9c40665122f4f8))
+
+**New**
+
+- Server_info.type ([3592448](https://github.com/bitstreamott/spec/commit/3592448ef502861cff1a66e54abc20a2d3f26ada))
+- Server_info.panel and the real version ([cf5f999](https://github.com/bitstreamott/spec/commit/cf5f99954bc435142f68a41b4ad63332e76e6f02))
+
+**Fixed**
+
+- Server_info.version is a fixed value ([d83edda](https://github.com/bitstreamott/spec/commit/d83edda633c328aa55984f223a98ef7987d3fb90))
+
+**New**
+
+- Series_id filter on connections ([24974ef](https://github.com/bitstreamott/spec/commit/24974ef5fceb8f1b5f50d854f172150a07185903))
+
+**New**
+
+- Streaming settings for start wait, slow viewers and default probe ([360e0f0](https://github.com/bitstreamott/spec/commit/360e0f0788ab8fcdd16e6956717fde76284ef83a))
+
+**New**
+
+- Switch a warm channel to its backup, health filter on 24/7 channels ([1eb6b8e](https://github.com/bitstreamott/spec/commit/1eb6b8ee4e77ed2f14fe68635be2a12928f5bca6))
+
+**New**
+
+- On_demand on mass tools items ([ac89d38](https://github.com/bitstreamott/spec/commit/ac89d38a023460dd90cf46087141f1ecd2766441))
+
+**New**
+
+- 24/7 channels with AI (plan, revise, verify) and ai.tools_model ([9dfa51f](https://github.com/bitstreamott/spec/commit/9dfa51f8cb1a8e0b28c398db74fd62943d6eed3b))
+
+**New**
+
+- 24/7 channels counted apart in the live summary, lines sorted newest first ([10d1323](https://github.com/bitstreamott/spec/commit/10d1323a0a0a80cdff9d77d085f8d25f4834fbb2))
+
+**New**
+
+- Fractional credits, Tailscale install and connect from the panel ([5d7dce4](https://github.com/bitstreamott/spec/commit/5d7dce4001ad3b8134d5b893c14fd5905a057262))
+
+**New**
+
+- Tailscale status, admins only through Tailscale, per reseller panel login ([6ca374b](https://github.com/bitstreamott/spec/commit/6ca374bec6e4dfd92cd293c8697144bfc42fc7dd))
+
+**New**
+
+- Forced password change flag and XUI reseller migration ([27b7603](https://github.com/bitstreamott/spec/commit/27b7603ec361358a0045c8bf2de9dd58487c5436))
+
+**New**
+
+- Legacy API (XUI compatible) keys and endpoints; sync sources with several Xtream accounts ([9101ea7](https://github.com/bitstreamott/spec/commit/9101ea76a5dee7d7df60f6cec6bfe4fd36558857))
+
+### Docs
+
+**New**
+
+- Legacy API (XUI) reference ([16c20c4](https://github.com/bitstreamott/docs/commit/16c20c4510fbc565d0023b85dc9f9a3afd64162c))
+
+
 ## v0.4.0 (2026-12-19)
 
 Changes since v0.3.0.
