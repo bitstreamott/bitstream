@@ -822,8 +822,8 @@ setup_node_env() {
 # the unit): vod_dir (VOD download/reprocess jobs) and archive_dir (TV
 # archive, read back by timeshift). media_roots are only read. A proxy runs
 # no ffmpeg jobs, so it gets neither. Only the folder itself is chowned:
-# admins may keep their own files inside. NODE_RW goes into the unit.
-NODE_RW=()
+# admins may keep their own files inside. bs-node-roll.sh puts
+# a custom one into the unit.
 node_dirs() {
   [ "$PROXY" = 1 ] && return
   local f=$PREFIX/etc/node.env vod arc d
@@ -833,7 +833,6 @@ node_dirs() {
   for d in "$vod" "$arc"; do
     [ -n "$d" ] || continue
     install -d -m 0750 -o bs-node -g bs-node "$d"
-    NODE_RW+=("$d")
   done
 }
 
@@ -849,92 +848,15 @@ setup_license_env() {
 
 # --- binaries and services ----------------------------------------------------------------------
 
-# --- gradual update of bs-node ---
-# A restart cuts every viewer. So an upgrade starts the new version next to
-# the running one, in the other slot (bs-node or bs-node-b), and the panel
-# moves the viewers over. The one left behind stops for good: a file named
-# "retired" in its state directory, which also holds after a reboot.
-slot_dir() { if [ "$1" = bs-node ]; then echo "$PREFIX/data/node"; else echo "$PREFIX/data/node-b"; fi; }
-slot_env() { if [ "$1" = bs-node ]; then echo "$PREFIX/etc/node-slot-a.env"; else echo "$PREFIX/etc/node-slot-b.env"; fi; }
-# live_nodes: the units that serve viewers now. Two during an update.
-live_nodes() {
-  local u
-  for u in bs-node bs-node-b; do
-    [ ! -e "$(slot_dir "$u")/retired" ] && [ -f "$(slot_dir "$u")/node.json" ] && systemctl is-active --quiet "$u" && echo "$u"
-  done
-  return 0
-}
-
-# free_pair: ports for the new version until it takes the usual ones. All of
-# them pass through Cloudflare.
-free_pair() {
-  local p used
-  used=$(ss -Hltn | awk '{print $4}' | sed 's/.*://')
-  for p in "2052 2053" "2086 2087" "2095 2096"; do
-    grep -qxE "${p% *}|${p#* }" <<<"$used" || { echo "$p"; return; }
-  done
-  return 1
-}
-
-# write_node_unit UNIT: bs-node.service, or the second slot made from it.
-write_node_unit() {
-  local u=$1 f="/etc/systemd/system/$1.service" d
-  install -m 0644 "$SRC/deploy/systemd/bs-node.service" "$f"
-  [ "$u" = bs-node ] || sed -i 's|/bin/bs-node$|/bin/bs-node-b|; s|node-slot-a\.env|node-slot-b.env|' "$f"
-  # Custom vod_dir or archive_dir go into the unit's own ReadWritePaths. The
-  # unit is copied fresh each run, so this stays idempotent.
-  for d in "${NODE_RW[@]}"; do
-    grep -Eq "^ReadWritePaths=.*[ =-]$d( |\$)" "$f" || sed -i "s|^ReadWritePaths=.*|& -$d|" "$f"
-  done
-}
-
-roll_node() { # LIVE UNIT
-  local live=$1 new=bs-node-b dir from env pair p
-  [ "$live" = bs-node-b ] && new=bs-node
-  dir=$(slot_dir "$new"); from=$(slot_dir "$live"); env=$(slot_env "$new")
-  if ! pair=$(free_pair); then
-    warn "no free ports for the new version of bs-node (2052/2053, 2086/2087, 2095/2096). The running version stays."
-    return 0
-  fi
-  systemctl disable "$new" >/dev/null 2>&1 || true
-  systemctl stop "$new" 2>/dev/null || true
-  install -d -m 0700 -o bs-node -g bs-node "$dir" "$dir/work"
-  # Only the identity of the version that left. Its folder may hold the archive.
-  rm -f "$dir/retired" "$dir"/{node.json,cert.pem,key.pem,ca.pem}
-  [ -f "$from/capacity.json" ] && install -m 0600 -o bs-node -g bs-node "$from/capacity.json" "$dir/capacity.json"
-  install -m 0755 "$BIN_DIR/bs-node" "$PREFIX/bin/$new.new" && mv -f "$PREFIX/bin/$new.new" "$PREFIX/bin/$new"
-  : >"$env"
-  env_set "$env" BS_LISTEN ":${pair% *}"
-  env_set "$env" BS_LISTEN_TLS ":${pair#* }"
-  env_set "$env" BS_STATE_DIR "$dir"
-  env_set "$env" BS_WORK_DIR "$dir/work"
-  env_set "$env" BS_ROLL_FROM "$from"
-  chown root:bs-node "$env"; chmod 0640 "$env"
-  write_node_unit "$new"
-  if [ -f /etc/systemd/system/$live.service.d/memory.conf ]; then
-    install -D -m 0644 "/etc/systemd/system/$live.service.d/memory.conf" "/etc/systemd/system/$new.service.d/memory.conf"
-  fi
-  if [ "$FIREWALL" != off ]; then for p in $pair; do ufw allow "$p/tcp" comment 'bitstream node' >/dev/null; done; fi
-  systemctl daemon-reload
-  systemctl enable "$new" >/dev/null 2>&1
-  systemctl start "$new"
-  STARTED+=("$new")
-  log "the new bs-node waits next to the running one (ports ${pair/ /, }). Nobody was disconnected."
-  log "to start the update: panel, Servers, open this server, Start update"
-}
-
-# upgrade_node: true when a running node was handled without a restart.
+# upgrade_node: true when a running node was handled without a restart
+# (bs-node-roll.sh). A restart cuts every viewer.
+. "$SRC/deploy/bs-node-roll.sh"
 upgrade_node() {
-  local live
   [ "$PROXY" = 0 ] && [ "$SKIP_BINARIES" = 0 ] && [ -z "$JOIN_TOKEN" ] && [ -f "$BIN_DIR/bs-node" ] || return 1
-  live=$(live_nodes)
-  case "$live" in
-    "") return 1 ;;
-    *$'\n'*) warn "bs-node: an update is already in progress. End it in the panel (Servers), then run this again for the new version." ;;
-    *)
-      if cmp -s "$BIN_DIR/bs-node" "$PREFIX/bin/$live"; then log "bs-node is already this version: not restarted"
-      else roll_node "$live"; fi ;;
-  esac
+  [ -n "$(live_nodes)" ] || return 1
+  install -d "$TMP/roll"
+  cp "$BIN_DIR/bs-node" "$SRC/deploy/systemd/bs-node.service" "$TMP/roll/"
+  roll_node "$TMP/roll" "$FIREWALL" || warn "bs-node was not updated (see above). The running version stays."
 }
 
 STARTED=()
@@ -956,7 +878,7 @@ install_service() {
   if [ "$name" != node ]; then
     install -m 0644 "$SRC/deploy/systemd/$bin.service" "/etc/systemd/system/$bin.service"
   else
-    write_node_unit "$bin"
+    write_node_unit "$bin" "$SRC/deploy/systemd/bs-node.service"
     # Hand-made drop-in from the r20261129e release, now in the unit.
     rm -f "/etc/systemd/system/$bin.service.d/vod-dir.conf"
   fi
@@ -1004,6 +926,7 @@ install_node_bundle() {
   install -m 0755 "$BIN_DIR/bs-node" "$r.new/bin/bs-node"
   [ -x "$BIN_DIR/bs-edge" ] && install -m 0755 "$BIN_DIR/bs-edge" "$r.new/bin/bs-edge" # panel proxies over SSH
   install -m 0755 "$SRC/deploy/bs-provision.sh" "$r.new/deploy/bs-provision.sh"
+  install -m 0755 "$SRC/deploy/bs-node-roll.sh" "$r.new/deploy/bs-node-roll.sh"
   install -m 0644 "$SRC/deploy/ffmpeg-manifest.json" "$r.new/deploy/ffmpeg-manifest.json"
   cp -r "$SRC/deploy/systemd" "$r.new/deploy/systemd"
   [ -f "$SRC/VERSION" ] && install -m 0644 "$SRC/VERSION" "$r.new/VERSION"
