@@ -491,10 +491,15 @@ if [ "$DO_SYSCTL" = 1 ] && [ "$ROLE" != license ] && ! has_role node; then stati
 # `bs-node tune show` prints current and recommended values.
 tune_node() {
   local u
-  for u in bs-node-tune.path bs-node-tune.service bs-node-power.path bs-node-power.service; do install -m 0644 "$SRC/deploy/systemd/$u" "/etc/systemd/system/$u"; done
+  # What bs-node-ffmpeg.service runs when the panel asks for another ffmpeg.
+  install -d -m 0755 "$PREFIX/lib" "$PREFIX/lib/ffmpeg" "$PREFIX/lib/ffmpeg/ffmpeg"
+  install -m 0755 "$SRC/deploy/bs-ffmpeg.sh" "$PREFIX/lib/ffmpeg/bs-ffmpeg.sh"
+  install -m 0644 "$SRC/deploy/ffmpeg-manifest.json" "$PREFIX/lib/ffmpeg/ffmpeg-manifest.json"
+  install -m 0755 "$SRC/deploy/ffmpeg/build-ffmpeg.sh" "$PREFIX/lib/ffmpeg/ffmpeg/build-ffmpeg.sh"
+  for u in bs-node-tune.path bs-node-tune.service bs-node-power.path bs-node-power.service bs-node-ffmpeg.path bs-node-ffmpeg.service; do install -m 0644 "$SRC/deploy/systemd/$u" "/etc/systemd/system/$u"; done
   systemctl daemon-reload
-  systemctl enable bs-node-tune.path bs-node-tune.service bs-node-power.path >/dev/null 2>&1 || true
-  systemctl start bs-node-tune.path bs-node-power.path >/dev/null 2>&1 || true
+  systemctl enable bs-node-tune.path bs-node-tune.service bs-node-power.path bs-node-ffmpeg.path >/dev/null 2>&1 || true
+  systemctl start bs-node-tune.path bs-node-power.path bs-node-ffmpeg.path >/dev/null 2>&1 || true
   [ "$DO_SYSCTL" = 1 ] || return 0
   modprobe tcp_bbr 2>/dev/null || true
   local profile=""; [ "$PROXY" = 1 ] && profile=proxy
@@ -646,50 +651,8 @@ EOF
 
 # --- ffmpeg builds (nodes) -----------------------------------------------------------------
 
-ffmpeg_install() {
-  local v=$1 dest=$PREFIX/ffmpeg/$1
-  if [ "$FFMPEG_FORCE" = 0 ] && [ -x "$dest/bin/ffmpeg" ] && "$dest/bin/ffmpeg" -hide_banner -version >/dev/null 2>&1; then
-    log "ffmpeg $v already installed ($("$dest/bin/ffmpeg" -hide_banner -version | head -1 | cut -d' ' -f3))"
-    return 0
-  fi
-  local entry url layout sum sumurl file
-  entry=$(jq -c --arg v "$v" --arg a "$ARCH" '.builds[] | select(.version == $v) | {layout, b: .[$a]}' "$MANIFEST")
-  [ -n "$entry" ] || die "ffmpeg $v is not in $MANIFEST"
-  layout=$(jq -r '.layout' <<<"$entry")
-  if [ "$layout" = source ]; then
-    # No prebuilt binary that works (see build-ffmpeg.sh); compile a lean copy-only build.
-    local srcver; srcver=$(jq -r --arg v "$v" '.builds[] | select(.version == $v) | .source_version' "$MANIFEST")
-    log "building ffmpeg $srcver from source (a few minutes)"
-    rm -rf "$dest.new"
-    bash "$SRC/deploy/ffmpeg/build-ffmpeg.sh" "$srcver" "$dest.new" >/dev/null || die "ffmpeg $v build failed"
-    rm -rf "$dest.old"; [ -d "$dest" ] && mv "$dest" "$dest.old"
-    mv "$dest.new" "$dest"; rm -rf "$dest.old"; chmod -R a+rX "$dest"
-    return 0
-  fi
-  url=$(jq -r '.b.url // empty' <<<"$entry")
-  sum=$(jq -r '.b.sha256 // empty' <<<"$entry"); sumurl=$(jq -r '.b.sha256_url // empty' <<<"$entry")
-  [ -n "$url" ] || die "ffmpeg $v has no $ARCH build in the manifest"
-  file=$(basename "$url")
-  log "downloading ffmpeg $v ($file)"
-  curl -fL --retry 3 -sS -o "$TMP/$file" "$url"
-  if [ -z "$sum" ] && [ -n "$sumurl" ]; then
-    sum=$(curl -fsSL --retry 3 "$sumurl" | awk -v f="$file" '$2 == f || $2 == "*"f {print $1}')
-  fi
-  if [ -n "$sum" ]; then
-    echo "$sum  $TMP/$file" | sha256sum -c --quiet - || die "checksum mismatch for $file"
-  else
-    warn "no checksum published for $file; installed unverified"
-  fi
-  local x="$TMP/ff-$v"; rm -rf "$x"; mkdir -p "$x"
-  tar -xJf "$TMP/$file" -C "$x" --strip-components=1
-  if [ "$layout" = flat ]; then mkdir -p "$x/bin"; mv "$x/ffmpeg" "$x/ffprobe" "$x/bin/"; fi
-  "$x/bin/ffmpeg" -hide_banner -version >/dev/null || die "ffmpeg $v does not run on this host"
-  # Swap in place so a running node never sees a half-extracted build.
-  rm -rf "$dest.new" "$dest.old"; mv "$x" "$dest.new"
-  [ -d "$dest" ] && mv "$dest" "$dest.old"
-  mv "$dest.new" "$dest"; rm -rf "$dest.old" "$TMP/$file"
-  chmod -R a+rX "$dest"
-}
+# ffmpeg_install lives in bs-ffmpeg.sh: the panel installs more builds with it.
+. "$SRC/deploy/bs-ffmpeg.sh"
 
 setup_ffmpeg() {
   local list=$FFMPEG_LIST
@@ -954,6 +917,8 @@ install_node_bundle() {
   install -m 0755 "$SRC/deploy/bs-provision.sh" "$r.new/deploy/bs-provision.sh"
   install -m 0755 "$SRC/deploy/bs-node-roll.sh" "$r.new/deploy/bs-node-roll.sh"
   install -m 0644 "$SRC/deploy/ffmpeg-manifest.json" "$r.new/deploy/ffmpeg-manifest.json"
+  install -m 0755 "$SRC/deploy/bs-ffmpeg.sh" "$r.new/deploy/bs-ffmpeg.sh"
+  cp -r "$SRC/deploy/ffmpeg" "$r.new/deploy/ffmpeg"
   cp -r "$SRC/deploy/systemd" "$r.new/deploy/systemd"
   [ -f "$SRC/VERSION" ] && install -m 0644 "$SRC/VERSION" "$r.new/VERSION"
   chmod -R a+rX,go-w "$r.new"

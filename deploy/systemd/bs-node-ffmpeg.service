@@ -1,0 +1,21 @@
+[Unit]
+Description=Bitstream ffmpeg installer (one version of the fixed list)
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Root on purpose: it writes /opt/bitstream/ffmpeg and, to compile 4.4,
+# installs the build packages with apt. That is why the system stays writable.
+ExecStart=/opt/bitstream/lib/ffmpeg/bs-ffmpeg.sh
+# The channels on this server come first.
+Nice=15
+CPUWeight=10
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+TimeoutStartSec=40min

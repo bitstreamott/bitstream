@@ -1,0 +1,11 @@
+[Unit]
+Description=Bitstream ffmpeg install requests (bs-node writes, root helper installs)
+
+[Path]
+# bs-node (unprivileged) drops the request here when the panel asks for
+# another ffmpeg version; this starts the root helper.
+PathChanged=/opt/bitstream/data/tune/ffmpeg-request.json
+Unit=bs-node-ffmpeg.service
+
+[Install]
+WantedBy=multi-user.target

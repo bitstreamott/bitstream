@@ -3,7 +3,7 @@
 # Used when no working prebuilt binary exists for a version (e.g. 4.4: the
 # public static 4.4 builds segfault on MPEG-TS input on current kernels/glibc).
 #
-#   build-ffmpeg.sh <version> [prefix]
+#   build-ffmpeg.sh <version> [prefix] [sha256 of the source]
 #   build-ffmpeg.sh 4.4.5 /opt/bitstream/ffmpeg/4.4
 #
 # Needs: build-essential nasm pkg-config libssl-dev (installed if missing on apt systems).
@@ -18,6 +18,7 @@ if command -v apt-get >/dev/null; then
 fi
 
 curl -sSLf "https://ffmpeg.org/releases/ffmpeg-${VER}.tar.xz" -o "$WORK/src.tar.xz"
+[ -z "${3:-}" ] || echo "$3  $WORK/src.tar.xz" | sha256sum -c --quiet -
 tar -xJf "$WORK/src.tar.xz" -C "$WORK"
 cd "$WORK/ffmpeg-${VER}"
 
