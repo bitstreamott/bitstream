@@ -14,6 +14,7 @@
 #
 # Options:
 #   --version v1.2.0   install this release instead of the latest
+#   --keep-system      do not update the system packages (the panel's own update uses it)
 #   --dry-run          print what would be downloaded and done, change nothing
 #   --pg-port N        port of the local PostgreSQL (default 12458). Only on a new install
 #   -h, --help         this help
@@ -23,6 +24,7 @@ PREFIX=/opt/bitstream
 REPO=bitstreamott/bitstream
 VERSION=""
 DRY_RUN=0
+KEEP_SYSTEM=0
 PG_PORT=""
 
 log()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -34,9 +36,10 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --version) VERSION="${2:-}"; [ -n "$VERSION" ] || die "--version needs a release, like v1.2.0"; shift ;;
     --dry-run) DRY_RUN=1 ;;
+    --keep-system) KEEP_SYSTEM=1 ;;
     --pg-port) PG_PORT="${2:-}"; shift ;;
     -h|--help) sed -n '2,/^#   -h/p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) die "unknown option $1. Only --version, --dry-run and --pg-port exist: the rest is set up in the panel." ;;
+    *) die "unknown option $1. Only --version, --keep-system, --dry-run and --pg-port exist: the rest is set up in the panel." ;;
   esac
   shift
 done
@@ -65,7 +68,7 @@ INSTALLED=0
 [ -f "$PREFIX/etc/control.env" ] && grep -q '^BS_DATABASE_URL=.' "$PREFIX/etc/control.env" && INSTALLED=1
 
 if [ "$DRY_RUN" = 1 ]; then
-  echo "First: apt-get update and apt-get upgrade (system packages, same release)."
+  [ "$KEEP_SYSTEM" = 1 ] || echo "First: apt-get update and apt-get upgrade (system packages, same release)."
   echo "Release $VERSION for $ARCH:"
   for f in $ASSETS; do echo "  $BASE/$f"; done
   if [ "$INSTALLED" = 1 ]; then echo "This server is set up: the files above replace the installed ones, then the services restart."
@@ -88,6 +91,7 @@ command -v curl >/dev/null && command -v systemctl >/dev/null || die "curl and s
 # Security fixes first. Only packages of this release: a release upgrade
 # (do-release-upgrade) can break a server and is left to the owner.
 
+if [ "$KEEP_SYSTEM" = 0 ]; then
 log "updating the package list (apt-get update)"
 export DEBIAN_FRONTEND=noninteractive
 # needrestart would restart system services after the upgrade (fwupd fails
@@ -98,6 +102,7 @@ apt-get -o DPkg::Lock::Timeout=600 update || die "apt-get update failed. Check t
 log "updating system packages (apt-get upgrade, this can take a few minutes)"
 apt-get -y -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade ||
   die "apt-get upgrade failed. See the messages above."
+fi
 [ -f /var/run/reboot-required ] && warn "the update needs a reboot. Bitstream works now; reboot when it suits you."
 
 # --- download and check ----------------------------------------------------------
