@@ -702,6 +702,32 @@ setup_ffmpeg() {
   log "ffmpeg builds on this host: $(cd "$PREFIX/ffmpeg" && ls -d */ 2>/dev/null | tr -d / | tr '\n' ' ')"
 }
 
+# --- rclone (control) -----------------------------------------------------------------------
+
+# Sends the automatic backups to the places set in the panel (S3, SFTP, cloud
+# drives). Pinned: change the version and both sums together, from
+# https://downloads.rclone.org/<version>/SHA256SUMS. Never fatal: without it the
+# panel works and says on the Backups page that nothing is sent.
+RCLONE_VERSION=v1.76.1
+# shellcheck disable=SC2034
+RCLONE_SHA256_amd64=76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31
+# shellcheck disable=SC2034
+RCLONE_SHA256_arm64=3eef4b7ed3f71f9d8c37ab63939caafb35f61441819bb91c53b4ce5c1181c698
+setup_rclone() {
+  local bin=$PREFIX/bin/rclone n=rclone-$RCLONE_VERSION-linux-$ARCH sum=RCLONE_SHA256_$ARCH
+  [ -x "$bin" ] && [ "$("$bin" version 2>/dev/null | head -1)" = "rclone $RCLONE_VERSION" ] && return 0
+  log "downloading rclone $RCLONE_VERSION"
+  if apt_install unzip &&
+    curl -fsSL --retry 3 -o "$TMP/$n.zip" "https://downloads.rclone.org/$RCLONE_VERSION/$n.zip" &&
+    echo "${!sum}  $TMP/$n.zip" | sha256sum -c --quiet - &&
+    unzip -qo "$TMP/$n.zip" "$n/rclone" -d "$TMP" &&
+    install -D -m 0755 "$TMP/$n/rclone" "$bin.new" && mv -f "$bin.new" "$bin"; then
+    log "installed rclone $RCLONE_VERSION"
+  else
+    warn "rclone was not installed: backups are not sent to other places until the installer runs again and can download it"
+  fi
+}
+
 # --- configs --------------------------------------------------------------------------------
 
 setup_control_env() {
@@ -988,6 +1014,7 @@ if has_role license || { has_role control && [ "$EXT_DB" = 0 ]; }; then setup_po
 if has_role control; then [ "$EXT_REDIS" = 1 ] || setup_redis; setup_control_env; fi
 if has_role license; then setup_license_env; fi
 if has_role node; then setup_ffmpeg; setup_node_env; node_dirs; fi
+has_role control && setup_rclone
 has_role license && install_service license
 has_role control && install_service control
 has_role node && install_service node
