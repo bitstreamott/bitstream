@@ -691,6 +691,19 @@ setup_rclone() {
   fi
 }
 
+# --- python (control) -----------------------------------------------------------------------
+
+# For plugins written in Python. venv comes with pip: without it the Python of
+# Debian and Ubuntu cannot give a plugin its own libraries. Never fatal: when it
+# is missing, the panel downloads its own Python for the plugin.
+setup_python() {
+  if apt_install python3 python3-pip python3-venv && python3 -m pip --version >/dev/null && python3 -c 'import venv, ensurepip'; then
+    log "$(python3 -V) with pip is ready for plugins"
+  else
+    warn "python3 with pip was not installed: a plugin that needs it uses a Python the panel downloads"
+  fi
+}
+
 # --- configs --------------------------------------------------------------------------------
 
 setup_control_env() {
@@ -980,6 +993,7 @@ if has_role control; then [ "$EXT_REDIS" = 1 ] || setup_redis; setup_control_env
 if has_role license; then setup_license_env; fi
 if has_role node; then setup_ffmpeg; setup_node_env; node_dirs; fi
 has_role control && setup_rclone
+has_role control && setup_python
 has_role license && install_service license
 has_role control && install_service control
 has_role node && install_service node
