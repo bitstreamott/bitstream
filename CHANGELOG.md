@@ -3,6 +3,121 @@
 Notable changes to the Bitstream releases. Versions follow the tags in
 bitstreamott/core, published as Releases here.
 
+## v0.6.0 (2026-12-26)
+
+Changes since v0.5.0.
+
+### Panel and servers
+
+**New**
+
+- Live connections filter by line kind (restreamer or end client) and by state
+- The home page lists dead channels, unstable channels and outages of the last 6 hours
+- Channel health page with the likely cause, providers, falls over time and AI analysis
+- The panel lists the clients that keep freezing, with the likely cause, their apps and TVs and AI analysis
+- Each drop of a freezing client shows what was recorded at that moment, and the node measures how live playback went
+- Servers update without cutting viewers, two versions run while they move over
+- A newer server version takes the place of one that still waits, or is kept until the update in progress ends
+- Live format per client, and an automatic mode that tries HLS on apps that keep reopening in TS
+- Apps that keep reopening live TS can get empty packets while the channel is silent, taken away when it does not help
+- The next server version can start its update by itself, once
+- Watch a channel in the panel, through the panel login
+- Live connections say which lines feed other panels, no tip about panel proxies when there are none
+- Sources keep the DASH qualities found by the last test
+- Choose the audio track of a DASH source; a broken subtitle no longer stops the channel
+- A DASH source plays one video and one audio, or no sound when the audio is off
+- Top 10 channels, movies and series by period, cached in Redis
+- The panel finds new versions on GitHub and updates itself, viewers stay connected
+- Automatic backups are also sent to S3, SFTP, Google Drive, OneDrive or Dropbox
+
+**Fixed**
+
+- A port speed typed in the panel is no longer dropped by the node's next inventory report
+- New LG TVs no longer go black every few seconds on live TS, a second look at the channel does not cut the player
+- During a server update, domains that force https send viewers to the new version over https
+- During a server update both versions keep the certificates of the server
+- The dashboard no longer warns about channels on the panel machine
+- The source test shows the bitrate of the best quality of a DASH source
+- A DASH channel shows its picture size to viewers who join later
+- A DASH source with long segments no longer falls behind
+- Channels show the source in use during a gradual update, also after a disabled source
+
+**Faster**
+
+- The restream detection no longer compares every connection of an IP with each other
+
+### Web panel
+
+**New**
+
+- Live connections page filters by line type (restreamer or end client) and by state ([02fab40](https://github.com/bitstreamott/web/commit/02fab4093bdfdc0a1065664ffa5ca2d391635a37))
+- The home page lists dead channels, unstable channels and outages of the last 6 hours ([8a98e6c](https://github.com/bitstreamott/web/commit/8a98e6cdcc5d6a31ab061ea284a04a31f2eacd1f))
+- Channel health page with the likely cause, providers, falls over time and AI analysis ([1fa0c30](https://github.com/bitstreamott/web/commit/1fa0c305b4581e4780944f609c87fb9dbf757404))
+- Freezing clients on the home page and on their own page, with the likely cause, apps and TVs, and AI analysis ([4d9a447](https://github.com/bitstreamott/web/commit/4d9a447a90d463c04edbc1beb827e85df3c59876))
+- Freezing clients open to each drop, with its time, app, channel and what happened ([42f9c2c](https://github.com/bitstreamott/web/commit/42f9c2cc3032792980a2e6dc147db0faf70e09a5))
+- Gradual server update on the server page, with progress and a time for the last viewers ([21940fb](https://github.com/bitstreamott/web/commit/21940fb0e388389c9aed7768690b1853c16bf861))
+- Gradual server update has one option with a final time you can set ([d7b39d7](https://github.com/bitstreamott/web/commit/d7b39d79ddfd0bc682aaa6201411d299819561b9))
+- Live format on the client page, with the apps that were tried in HLS ([99a8eb4](https://github.com/bitstreamott/web/commit/99a8eb44bf08bee005c3f154d9cbcced15292679))
+- Setting to keep the connection of an app during channel pauses ([bfa546b](https://github.com/bitstreamott/web/commit/bfa546b6fc9e0d45e1fd1abdeacd9662c68fde07))
+- Floating channel player, channel guide by day, simpler channel list ([2fda8ce](https://github.com/bitstreamott/web/commit/2fda8ceffb72553b984bd22d4c8b0f8812ba0a2c))
+- Channel health and freezing clients are one screen with two tabs ([8b354d7](https://github.com/bitstreamott/web/commit/8b354d7e1e1a80b2dd51ed021e007859c3ef2f39))
+- Long connections in orange and purple, lists open with the last sort used ([eb348b4](https://github.com/bitstreamott/web/commit/eb348b40c1bc1d34f610b432799fb056a80f616b))
+- Compact choice of qualities for DASH sources ([5c65741](https://github.com/bitstreamott/web/commit/5c65741bb8f9ea0368c92dda76b779abd3a407e6))
+- A protected DASH source shows its qualities and says it will not play ([b054ebe](https://github.com/bitstreamott/web/commit/b054ebe75655e43e6e057ac9618de1b0f92160b6))
+- The dashboard numbers and alerts share one card, alerts are smaller and below ([1369d9c](https://github.com/bitstreamott/web/commit/1369d9cfbaf310e99ec1d198c903e06ca2607ce9))
+- Choose the audio track of a DASH source ([e553771](https://github.com/bitstreamott/web/commit/e55377116b8804d82e262b2a90a5d44d3ccf6e34))
+- Video, audio and subtitle lists side by side on DASH sources, with audio off ([8cd7fad](https://github.com/bitstreamott/web/commit/8cd7fad2f2f101d1a60d4d0fc3ced039cbc4945c))
+- Logs of one client: connections, events, IPs, changes, credits and detections, from the client page and the list ([e811916](https://github.com/bitstreamott/web/commit/e811916618abc02de5a47f06ce67daa13804ea62))
+- Client logs open inside the client page, starting with the live connection time ([991edc9](https://github.com/bitstreamott/web/commit/991edc99dc05d22a8ec956cd321142c3b51dfb74))
+- Top 10 channels, movies and series, with 1 and 3 day periods ([430ea29](https://github.com/bitstreamott/web/commit/430ea29ea9bc56b9751e9340ad226aec572d8f93))
+- The dashboard says when a new version is out and updates the panel ([158ea12](https://github.com/bitstreamott/web/commit/158ea12cf9719a6f12a3bd8de18da38bd2c1516b))
+- Up to 3 places outside the server for the automatic backups ([45b8f7e](https://github.com/bitstreamott/web/commit/45b8f7ed6a0f1a31537d6f1222df8c0bc8aa185e))
+
+**Fixed**
+
+- Cache flush names the catalog target as channels, movies, series and bouquets ([6df74ce](https://github.com/bitstreamott/web/commit/6df74cee466a1bed844348db0d22810f589a51d2))
+- Node port speed saves on its own once typing stops ([ce7b68b](https://github.com/bitstreamott/web/commit/ce7b68b557d9d28c493ee176159f822f104372a2))
+- The home card Online clients counts unique clients, with the connections below ([3c3dcaf](https://github.com/bitstreamott/web/commit/3c3dcafaa5a0d4996badfd5d6916df5903e41b89))
+- Channel player icon in its own column, next to the viewers ([08a2df3](https://github.com/bitstreamott/web/commit/08a2df34fb6da57db585d48e8d4c6035b132010b))
+- The dashboard no longer warns about channels on the panel machine ([b09ea1d](https://github.com/bitstreamott/web/commit/b09ea1dd34b83807acfe04fde4059298af0fdaaf))
+- Shorter message for encrypted sources ([666ff8f](https://github.com/bitstreamott/web/commit/666ff8f2ceaa2c372c775c8f1e62a616d5a7b2ca))
+- The channel form saves every field of a source, the DASH quality stays visible ([936a667](https://github.com/bitstreamott/web/commit/936a667cbf77550bf234f9205a570de8c4eb7b55))
+- A refresh no longer erases unsaved changes in the channel, movie, series, line and settings forms ([ef8d98e](https://github.com/bitstreamott/web/commit/ef8d98ec0450602ee3675597b1ffb409306ae24e))
+- Client logs show the whole IP with the player below, and say in words what happened ([2a3a27e](https://github.com/bitstreamott/web/commit/2a3a27efb32a0411d5c698abfec38709078bf36a))
+- The viewers map takes the full width of the dashboard, and the servers list drops the channel error count ([6827823](https://github.com/bitstreamott/web/commit/6827823ef26567146ab54f9a123935b426c8837c))
+
+### Installer
+
+**New**
+
+- An upgrade starts the new bs-node next to the running one instead of restarting it ([c136769](https://github.com/bitstreamott/bitstream/commit/c136769a49b1ad52949df3d942391be4dc107920))
+- An upgrade during a server update replaces the waiting version or waits its turn ([8a821a2](https://github.com/bitstreamott/bitstream/commit/8a821a28fc60272f0619051e21999849c49f2d69))
+- The installer can update Bitstream without touching the system packages ([353b137](https://github.com/bitstreamott/bitstream/commit/353b1374688d590731854b0bd26f136e85406ee9))
+- The installer adds rclone to the panel server ([dea69a6](https://github.com/bitstreamott/bitstream/commit/dea69a6a2c4476d845cf5d2d5c365ec30981135f))
+
+### API contracts
+
+**New**
+
+- Live connections filter by line kind (restreamer or end client) and by state ([b41fa1e](https://github.com/bitstreamott/spec/commit/b41fa1e51ce85ca4f4d957aa2ae79951dd20dccc))
+- The home page lists dead channels, unstable channels and outages of the last 6 hours ([c07a929](https://github.com/bitstreamott/spec/commit/c07a9296e7797d78e6cba909ff0a1bd9a001bc2b))
+- Channel health page with the likely cause, providers, falls over time and AI analysis ([b0ec2e5](https://github.com/bitstreamott/spec/commit/b0ec2e500667d5703a9cd3301b24996dc08550b7))
+- Client health, the clients that keep freezing on live channels ([36e4b73](https://github.com/bitstreamott/spec/commit/36e4b739d23e41ec2f291726c24c11c87642e8fd))
+- Client health tells what happened at each drop, with the sessions still going ([9aeede5](https://github.com/bitstreamott/spec/commit/9aeede58f1e6623614362a82c29e2482f320a311))
+- Gradual update of a server, with a set time for the last viewers ([a7be791](https://github.com/bitstreamott/spec/commit/a7be791c23c04219c1d0e685f037f0beef5cbfe6))
+- Live format of a line, and automatic HLS for apps that keep reopening ([7cdce17](https://github.com/bitstreamott/spec/commit/7cdce17bec554a4b2f70d0d82d008e7d2de931c5))
+- Keepalive setting, empty packets while a live channel is silent ([85da601](https://github.com/bitstreamott/spec/commit/85da601e3b0cc838f252efdd43501c8099af4ed7))
+- Panel player for a channel, time zone in the channel guide ([fc55996](https://github.com/bitstreamott/spec/commit/fc55996dd648b44b87ca244effd8b28c5ac60f02))
+- Sources keep the DASH qualities found by the last test ([f22c158](https://github.com/bitstreamott/spec/commit/f22c15885935363c9dd396f822de273d6add0a0c))
+- Choose the audio track of a DASH source, the test lists audio and subtitle tracks ([42e0a49](https://github.com/bitstreamott/spec/commit/42e0a49dcc2a2ffadbd36874389584ad8823b98f))
+- Audio_variant none plays a DASH source without sound, empty plays the first audio ([943138a](https://github.com/bitstreamott/spec/commit/943138aa47e3d60cba0b2f3f6acac86084060f92))
+- Backup destinations ([e9c3bb6](https://github.com/bitstreamott/spec/commit/e9c3bb66666dd9b396c1b47cd9fe6187e4d668cb))
+
+**Fixed**
+
+- Channel health dates that can be null follow OpenAPI 3.1 ([cdcec2e](https://github.com/bitstreamott/spec/commit/cdcec2ece2041aef13e3592de3c45736535c2409))
+
+
 ## v0.5.0 (2026-12-21)
 
 Changes since v0.4.0.
