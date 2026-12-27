@@ -4,7 +4,7 @@
 
 [English](README.md) | **Português** | [Español](README.es.md) | [Русский](README.ru.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [العربية](README.ar.md) | [हिन्दी](README.hi.md) | [Bahasa Indonesia](README.id.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Türkçe](README.tr.md)
 
-<p align="center"><a href="https://bitstreamott.com/get-license"><img src="https://img.shields.io/badge/Pegue%20sua%20licença%20grátis-bitstreamott.com-1e5a43?style=for-the-badge" alt="Pegue sua licença grátis" height="36"></a></p>
+<p align="center"><a href="https://bitstreamott.com/get-license"><img src="https://img.shields.io/badge/Pegue%20sua%20licença%20grátis-bitstreamott.com-1e5a43?style=for-the-badge" alt="Pegue sua licença grátis" height="36"></a> <a href="https://t.me/bitstreamott"><img src="https://img.shields.io/badge/Entre%20no%20grupo-Telegram-229ED9?style=for-the-badge&logo=telegram&logoColor=white" alt="Entre no grupo do Telegram" height="36"></a></p>
 
 > [!WARNING]
 > **Beta, em desenvolvimento ativo.** O Bitstream funciona de ponta a ponta nos nossos servidores de teste, mas ainda não chegou à versão 1.0.

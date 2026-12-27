@@ -6,7 +6,7 @@
 
 <div dir="rtl">
 
-<p align="center"><a href="https://bitstreamott.com/get-license"><img src="https://img.shields.io/badge/Get%20your%20free%20license-bitstreamott.com-1e5a43?style=for-the-badge" alt="احصل على ترخيصك المجاني" height="36"></a></p>
+<p align="center"><a href="https://bitstreamott.com/get-license"><img src="https://img.shields.io/badge/Get%20your%20free%20license-bitstreamott.com-1e5a43?style=for-the-badge" alt="احصل على ترخيصك المجاني" height="36"></a> <a href="https://t.me/bitstreamott"><img src="https://img.shields.io/badge/Join%20the%20group-Telegram-229ED9?style=for-the-badge&logo=telegram&logoColor=white" alt="انضم إلى مجموعة Telegram" height="36"></a></p>
 
 > [!WARNING]
 > **نسخة تجريبية (Beta) قيد التطوير النشط.** يعمل Bitstream بالكامل على خوادم الاختبار لدينا، لكنه لم يصل بعد إلى الإصدار 1.0.

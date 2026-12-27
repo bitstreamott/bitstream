@@ -4,7 +4,7 @@
 
 [English](README.md) | [Português](README.pt-BR.md) | [Español](README.es.md) | [Русский](README.ru.md) | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [العربية](README.ar.md) | **हिन्दी** | [Bahasa Indonesia](README.id.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Türkçe](README.tr.md)
 
-<p align="center"><a href="https://bitstreamott.com/get-license"><img src="https://img.shields.io/badge/Get%20your%20free%20license-bitstreamott.com-1e5a43?style=for-the-badge" alt="अपना मुफ़्त लाइसेंस लें" height="36"></a></p>
+<p align="center"><a href="https://bitstreamott.com/get-license"><img src="https://img.shields.io/badge/Get%20your%20free%20license-bitstreamott.com-1e5a43?style=for-the-badge" alt="अपना मुफ़्त लाइसेंस लें" height="36"></a> <a href="https://t.me/bitstreamott"><img src="https://img.shields.io/badge/Join%20the%20group-Telegram-229ED9?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram ग्रुप से जुड़ें" height="36"></a></p>
 
 > [!WARNING]
 > **बीटा, सक्रिय विकास में.** Bitstream हमारे टेस्ट सर्वरों पर शुरू से अंत तक काम करता है, लेकिन यह अभी 1.0 नहीं है।
