@@ -2,7 +2,7 @@
 # Installs the ffmpeg builds of ffmpeg-manifest.json, each in its own folder.
 # bs-provision.sh sources this file. Run on its own it is the root helper of
 # bs-node-ffmpeg.service: bs-node (unprivileged) leaves ffmpeg-request.json in
-# the tune directory, this installs that version and writes ffmpeg-status.json.
+# the tune directory, this installs (or, with "remove", deletes) that version and writes ffmpeg-status.json.
 # Only versions of the manifest are accepted. Running channels are not touched.
 #
 #   bs-ffmpeg.sh [DIR]        DIR defaults to /opt/bitstream/data/tune
@@ -54,6 +54,17 @@ ffmpeg_install() {
   chmod -R a+rX "$dest"
 }
 
+# Never the last one. A channel that runs keeps the program it opened.
+ffmpeg_remove() {
+  local v=$1 other
+  for other in "$PREFIX"/ffmpeg/*/bin/ffmpeg; do
+    [ "$other" = "$PREFIX/ffmpeg/$v/bin/ffmpeg" ] && continue
+    case $other in *.new/*|*.old/*) continue ;; esac
+    [ -x "$other" ] && { rm -rf "${PREFIX:?}/ffmpeg/$v"; return 0; }
+  done
+  die "ffmpeg $v is the only one on this server"
+}
+
 [ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 
 set -euo pipefail
@@ -85,6 +96,10 @@ fi
 TMP=$(mktemp -d)
 trap 'rc=$?; rm -rf "$TMP"; [ $rc = 0 ] || { rm -rf "$PREFIX/ffmpeg/$V.new"; status error "$WHY"; }' EXIT
 status running
-WHY="the download or the build of ffmpeg $V failed"
-ffmpeg_install "$V"
+if jq -e '.remove == true' "$REQ" >/dev/null 2>&1; then
+  ffmpeg_remove "$V"
+else
+  WHY="the download or the build of ffmpeg $V failed"
+  ffmpeg_install "$V"
+fi
 status done
