@@ -10,6 +10,10 @@
 #   bs-access code              the panel address with its access code
 #                               (also: bs-access link)
 #   bs-access code new          a new access code (the old address stops working)
+#   bs-access password [USER] [2fa-off]
+#                               lost password: a temporary one for an admin,
+#                               to be changed at the first sign in. 2fa-off also
+#                               turns the authenticator code off
 #   bs-access tailscale off     admins may sign in from anywhere again (turns off
 #                               "Admins only through Tailscale")
 #   bs-access tailscale         show whether that rule is on
@@ -73,6 +77,46 @@ psql_local() {
   pg=$(printf '%s' "$dsn" | sed -n 's/.*port=\([0-9]*\).*/\1/p')
   runuser -u postgres -- psql -p "${pg:-5432}" -d bitstream -qtA -v ON_ERROR_STOP=1 -c "$1"
 }
+# reset_password: a temporary password for an admin. crypt $6$ because every
+# server has openssl; the panel accepts it once and stores the new one better.
+reset_password() { # USER [2fa-off]
+  local user=${1:-} off=${2:-} admins pw hash url auth id="" i n
+  if [ "$user" = 2fa-off ]; then user=""; off=2fa-off; fi
+  case "$off" in ''|2fa-off) ;; *) die "use: bs-access password [USER] [2fa-off]" ;; esac
+  admins=$(psql_local "SELECT username FROM users WHERE role = 'admin' AND enabled ORDER BY id")
+  if [ -z "$user" ]; then
+    [ "$(printf '%s\n' "$admins" | grep -c .)" = 1 ] ||
+      { echo "Admins of this panel:"; printf '%s\n' "$admins" | sed 's/^/  /'; die "say which one: bs-access password USER"; }
+    user=$admins
+  fi
+  user=$(printf '%s\n' "$admins" | grep -ixF -- "$user") || die "no active admin with this username. Admins: $(echo $admins)"
+  pw=$(LC_ALL=C tr -dc 'a-hj-km-np-z2-9' < <(head -c 4096 /dev/urandom) | head -c 16)
+  hash=$(printf '%s' "$pw" | openssl passwd -6 -stdin)
+  case "$hash" in '$6$'*) ;; *) die "openssl could not make the password" ;; esac
+  # By id, so the username never becomes SQL.
+  while IFS='|' read -r i n; do [ "$n" = "$user" ] && id=$i; done < <(psql_local "SELECT id, username FROM users WHERE role = 'admin' AND enabled")
+  [ -n "$id" ] || die "could not find $user"
+  psql_local "BEGIN;
+    UPDATE users SET password_hash = '$hash', password_change_required = true, updated_at = now()
+      ${off:+, totp_secret_enc = NULL, totp_enabled_at = NULL, totp_recovery_hashes = '{}'} WHERE id = $id;
+    UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = $id AND revoked_at IS NULL;
+    INSERT INTO audit_log (action, target_type, target_id, details) VALUES ('user.password_reset', 'user', $id, '{\"via\": \"bs-access\"}');
+    COMMIT" >/dev/null
+  # Failed attempts lock a username for some minutes: start clean.
+  url=$(sed -n 's/^BS_REDIS_ADDR=//p' "$ENV" 2>/dev/null | tail -1)
+  if [ -n "$url" ] && command -v redis-cli >/dev/null; then
+    auth=$(sed -n 's/^BS_REDIS_PASSWORD=//p' "$ENV" | tail -1)
+    [ -z "$auth" ] || export REDISCLI_AUTH="$auth"
+    timeout 5 redis-cli -h "${url%:*}" -p "${url##*:}" -n "$(sed -n 's/^BS_REDIS_DB=//p' "$ENV" | tail -1 | grep . || echo 0)" \
+      del "bs:login:fail:u:$(printf '%s' "$user" | tr '[:upper:]' '[:lower:]')" >/dev/null 2>&1 || true
+  fi
+  echo "Username:           $user"
+  echo "Temporary password: $pw"
+  echo "The panel asks for a new password at the first sign in. Open sessions were ended."
+  [ -n "$off" ] && echo "The authenticator code is off. Turn it on again in your account." ||
+    echo "Lost the authenticator too? bs-access password $user 2fa-off"
+  show_links
+}
 # show_links: the addresses that open the panel now.
 show_links() {
   local c d t; c=$(code); d=$(panel_domain); t=$(tls_port)
@@ -111,6 +155,8 @@ case "${1:-}" in
     show_links ;;
   link)
     show_links ;;
+  password)
+    reset_password "${2:-}" "${3:-}" ;;
   tailscale)
     case "${2:-}" in
       off)
@@ -128,5 +174,5 @@ case "${1:-}" in
   myip)
     set -- ${SSH_CLIENT:-}; [ -n "${1:-}" ] && echo "$1" || die "not in an SSH session" ;;
   *)
-    sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
