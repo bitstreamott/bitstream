@@ -3,6 +3,107 @@
 Notable changes to the Bitstream releases. Versions follow the tags in
 bitstreamott/core, published as Releases here.
 
+## v0.7.0 (2026-12-29)
+
+Changes since v0.6.0.
+
+### Panel and servers
+
+**New**
+
+- Restore a backup on another server with only the license key
+- Any panel restores a backup with nothing but the file
+- Each channel can use its own FFmpeg version, and the panel installs more versions on a server
+- Scheduled restart per channel, with a queue and an FFmpeg process swap that keeps viewers connected
+- Search channels by the source they use now, and count viewers of both versions during a gradual update
+- A movie or episode source that fails a viewer is logged with the reason
+- Adding a server checks it, installs it, creates its domains and tests it before viewers go there
+- New servers go behind the Cloudflare proxy by default
+- A new address keeps the old one working, and domains of every Cloudflare account are used where they are
+- Several logins of one VOD source, movies move to the next one when connections run low
+- A VOD login can be saved without a test when the provider does not answer
+- Allow -allowed_extensions and -extension_picky in the channel's FFmpeg input options
+- HLS sources play one quality, with a choice of quality and audio
+- HLS sources with unusual segment names get their FFmpeg options from the source test
+- Notice videos, stored designs and uploads, and the choice per panel and channel
+- Notice videos are encoded on a server
+- A channel off the air shows its notice video and returns on its own
+- Banned, expired and kicked viewers see a notice video
+- Built-in notice videos, and a kicked HLS player no longer takes the connection back
+
+**Fixed**
+
+- Testing a DASH source goes through the proxy set on it
+- A slow playlist download no longer holds the panel for 90 seconds when it restarts
+- A client whose plan ends while watching is disconnected within a minute
+- An https source works through a proxy, in the source test and on air
+- The channel search finds any part of the source host
+- A source is tested on the server of its channel, with the FFmpeg version of the channel
+- Show the time on air of channels still played by the old bs-node during a gradual update
+- Say when a VOD source blocks the address of the server
+- A direct VOD viewer counts once per title and keeps its login
+- The source test (ffprobe) uses the FFmpeg input options of the channel
+- Notice videos after a zap, on older servers, for restreamers and on slow sources
+
+### Web panel
+
+**New**
+
+- Backups need no key file, only the license key ([cac2548](https://github.com/bitstreamott/web/commit/cac2548f36b2a753dd161ec74e49beb663cb8534))
+- Backups need no password and no key ([37082a9](https://github.com/bitstreamott/web/commit/37082a97bd00c10424258340bf9619a297a4ad82))
+- FFmpeg version per channel, install FFmpeg versions on the server page ([2d26720](https://github.com/bitstreamott/web/commit/2d26720ba77ff0fc1cf80045991e899e13bc9d58))
+- Search channels by name or source address (contract v0.67.0) ([9a1c488](https://github.com/bitstreamott/web/commit/9a1c488e351502246599d40d530b093076c18477))
+- Logs has a tab with the movies and episodes whose source failed (contract v0.68.0) ([e21a0e0](https://github.com/bitstreamott/web/commit/e21a0e0d694d6c750f3bc7dcd5d371461f20b6f7))
+- Add a server with its address and login, the panel does the rest ([4095016](https://github.com/bitstreamott/web/commit/4095016368e5a8a4d59487892b59fd0c4742718d))
+- Add server hides the IP of the server by default (orange cloud) ([61bcc7d](https://github.com/bitstreamott/web/commit/61bcc7d992cb756e1c6e4faa97b414a85f8c73a1))
+- Domains screen shows each address, if it works and one button to change it ([6fb4ed8](https://github.com/bitstreamott/web/commit/6fb4ed88019f756b5296440ac9db98165a186438))
+- VOD multi account page in Tools ([31469f1](https://github.com/bitstreamott/web/commit/31469f1ee534c9018f8e317162fb9545d5af5fe8))
+- A VOD login can be saved without a test when the provider does not answer ([9632426](https://github.com/bitstreamott/web/commit/9632426983d68337a23de98d8efeaa36bda4cf6f))
+- Choose the quality and the audio of an HLS source ([f2c041a](https://github.com/bitstreamott/web/commit/f2c041a253390daa35e313ab135363371fdbfeb8))
+- The source test fills in the FFmpeg options for unusual HLS segment names ([757160a](https://github.com/bitstreamott/web/commit/757160a183a0e7073cf5f32d6db384356ad8f59f))
+
+**Fixed**
+
+- Russia is no longer drawn across the whole viewers map ([11738a8](https://github.com/bitstreamott/web/commit/11738a822f674478f98b0250f25fcd06d4da8fde))
+- The servers list no longer breaks its texts into several lines ([6a19941](https://github.com/bitstreamott/web/commit/6a19941786aafe3b1336a104323ae58087112a15))
+- A source is tested on the server chosen for the channel (contract v0.69.0) ([08a74d1](https://github.com/bitstreamott/web/commit/08a74d17910c7b15d5e838163e711b9d3eec0096))
+- Adding a server no longer asks to compare the SSH key, and shows only the domains in Cloudflare ([8e8756f](https://github.com/bitstreamott/web/commit/8e8756f3401c87d09f2d20ea1e8b8a63d1ae40ca))
+- Type of the new permissions box ([02bb14e](https://github.com/bitstreamott/web/commit/02bb14e434746c323c8ab87c8572b7ff2acf39e0))
+- The apps address is called Apps DNS ([019678f](https://github.com/bitstreamott/web/commit/019678f8136fd9ea9ece3dc5f5f4e78fa2130c07))
+- The domains menu is called Domains and Cloudflare ([7c904ae](https://github.com/bitstreamott/web/commit/7c904aea48a12fe9e474493003b9f311d44259a8))
+- Say when a VOD source blocks the address of the server ([7b46169](https://github.com/bitstreamott/web/commit/7b46169a2d1e9cead0dec48d178c6c4c591fff0e))
+
+### Installer
+
+**New**
+
+- Other FFmpeg versions can be installed from the panel ([247dacc](https://github.com/bitstreamott/bitstream/commit/247dacc462439ed38faeb17aad11ee46e1d20701))
+- Button to join the Telegram group ([4f5e01f](https://github.com/bitstreamott/bitstream/commit/4f5e01f60425e705976b6134b3b81ae6d57950ed))
+- The ffmpeg helper can remove a version ([39f781a](https://github.com/bitstreamott/bitstream/commit/39f781a9ad02649ae943f0780cfc5377e4d23fee))
+
+### API contracts
+
+**New**
+
+- Backups open with the license key ([0c70c3a](https://github.com/bitstreamott/spec/commit/0c70c3ae60c5cab6b78173e6c5b8778bc2f54a49))
+- Any panel opens a backup with nothing but the file ([ae70447](https://github.com/bitstreamott/spec/commit/ae704470aa469bd971539136330c1c937d68ef9e))
+- FFmpeg version per channel and installing versions on a server ([c6c5ab4](https://github.com/bitstreamott/spec/commit/c6c5ab4fb6838c5a2bf1f9cc733b3aea8dc8a972))
+- Restart many channels by id or category, filter channels by viewers ([67db85e](https://github.com/bitstreamott/spec/commit/67db85e4268b33895f9206ec491f38d22336a713))
+- The channel search also finds channels by the address of their source ([f7e457e](https://github.com/bitstreamott/spec/commit/f7e457e646b3978623771416f8f9339fdd879e45))
+- The channel search matches any part of a source host; log event client.vod_fail ([8059d17](https://github.com/bitstreamott/spec/commit/8059d1794aad61af2c50c22571f6d4764c94cb4d))
+- A source test says which server ran it, and node_offline when the server of the channel is off ([3fcdede](https://github.com/bitstreamott/spec/commit/3fcdedefd9a780872d3bf6bfb4cbcb6a25c2c1db))
+- Check a server over SSH and follow its setup (DNS, certificates, outside test) ([5cea6d7](https://github.com/bitstreamott/spec/commit/5cea6d783f20e4ddd63e70ea572cbd32d55fdd96))
+- New servers hide their IP behind Cloudflare by default ([8157d59](https://github.com/bitstreamott/spec/commit/8157d592d69a7225fbe4fdc63f6059fdd35d1e5d))
+- Several logins of one VOD source ([7a97121](https://github.com/bitstreamott/spec/commit/7a97121313f24bb8874bd6fda6dc0058c5aa2005))
+- A VOD login can be saved without a test when the provider does not answer ([69bb584](https://github.com/bitstreamott/spec/commit/69bb584905f11de5cbc5bacd52bd8bd0db391285))
+- Qualities and audio tracks also for HLS sources ([9c5926c](https://github.com/bitstreamott/spec/commit/9c5926c159b64ee362464e41a93a7dd94e92a278))
+- The source test says which input options the source needs ([8b43d4a](https://github.com/bitstreamott/spec/commit/8b43d4a86cf3f3cd3b36f83e9dba976f01196839))
+
+**Fixed**
+
+- Name the block of the server address when adding a VOD login ([2b44801](https://github.com/bitstreamott/spec/commit/2b4480196fb0788ff6950a24c5ad79ff083b3df0))
+
+
 ## v0.6.0 (2026-12-26)
 
 Changes since v0.5.0.
