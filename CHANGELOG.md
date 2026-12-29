@@ -3,6 +3,31 @@
 Notable changes to the Bitstream releases. Versions follow the tags in
 bitstreamott/core, published as Releases here.
 
+## v0.7.1 (2026-12-29)
+
+Changes since v0.7.0.
+
+### Web panel
+
+**New**
+
+- Notice videos, a generator and the choice per channel ([1f13253](https://github.com/bitstreamott/web/commit/1f13253aa1ae2b7bf52552a2eb8078822920dc14))
+
+**Fixed**
+
+- Panel uses the contract v0.76.0 ([05c4199](https://github.com/bitstreamott/web/commit/05c4199535866f31f926430dfb653a27c7f189c9))
+
+### API contracts
+
+**New**
+
+- Notice videos ([e6f54d1](https://github.com/bitstreamott/spec/commit/e6f54d1b7bcd1952a7d54f9d5668ed4cf9f87861))
+
+**Fixed**
+
+- Size of the glow layer of a notice video ([9cce785](https://github.com/bitstreamott/spec/commit/9cce785d3632f27846913577e8611b86e61eeca8))
+
+
 ## v0.7.0 (2026-12-29)
 
 Changes since v0.6.0.
