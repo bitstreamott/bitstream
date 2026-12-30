@@ -3,6 +3,72 @@
 Notable changes to the Bitstream releases. Versions follow the tags in
 bitstreamott/core, published as Releases here.
 
+## v0.8.0 (2026-12-30)
+
+Changes since v0.7.1.
+
+### Panel and servers
+
+**New**
+
+- The 10 users with the most connections of a VOD login
+- Statistics of a client: traffic, time online, engagement and chance of renewal
+- Pricing tool, what each client and distributor plan costs and should sell for
+- Pricing asks how many active clients an app bundle covers and shows its cost per end client
+- Distributor prices follow the peak of each account, at least 80% of the plan
+- Who uses a VOD login shows all that each user has in use, channels too
+
+**Fixed**
+
+- A line above its limit is cut within seconds, and a panel restart no longer counts viewers twice
+- Shorter list of who uses a VOD login
+
+### Web panel
+
+**New**
+
+- The 10 users with the most connections of a VOD login ([b73a62e](https://github.com/bitstreamott/web/commit/b73a62e894cb68f8b0f8c89436d84dd4f7590f3b))
+- Statistics of a client: traffic, time online, engagement and chance of renewal ([3dc33a8](https://github.com/bitstreamott/web/commit/3dc33a86c7d2ec9ffda0357631ca91da5a31fffc))
+- Pricing tool, what each client and distributor plan costs and should sell for ([16d0cab](https://github.com/bitstreamott/web/commit/16d0cab7906d9f3570121008b0b085dc4b4e7da0))
+- Pricing asks how many active clients an app bundle covers and shows its cost per end client ([b8c6f7d](https://github.com/bitstreamott/web/commit/b8c6f7dcdb062e4f1f1ad16a4d0056c10f51b62a))
+- Distributor prices follow the peak of each account, at least 80% of the plan ([4e6bca5](https://github.com/bitstreamott/web/commit/4e6bca50e1e476eb40a1fb2deba6fb306001b9bb))
+- Use spec v0.77.0 ([19071c8](https://github.com/bitstreamott/web/commit/19071c8f3ffc8df21aae51e4e57f5df0f74aa804))
+- Who uses a VOD login shows all that each user has in use, channels too ([e9df17c](https://github.com/bitstreamott/web/commit/e9df17c005d337d73baa4d5a0f1d87bfc364d911))
+- Use spec v0.78.0 ([54f8619](https://github.com/bitstreamott/web/commit/54f86195e3a9406d38c3837da08be50db81fb9e8))
+
+**Fixed**
+
+- The lost password page names the command that exists ([4cd6a49](https://github.com/bitstreamott/web/commit/4cd6a4961686c43418998d49679b9466c9caa03d))
+- Shorter list of who uses a VOD login ([b4106e9](https://github.com/bitstreamott/web/commit/b4106e92fcd300cad62f37deda7d94c82cf1b338))
+
+### Installer
+
+**New**
+
+- Bs-access password gives an admin who lost the password a temporary one ([0152c98](https://github.com/bitstreamott/bitstream/commit/0152c9882b8ae516a1816d4e73c202f19d09c159))
+
+### API contracts
+
+**New**
+
+- The 10 users with the most connections of a VOD login ([70370a4](https://github.com/bitstreamott/spec/commit/70370a4d9bec242d16cfc0f874c3bfa605a73d00))
+- Statistics of a client: traffic, time online, engagement and chance of renewal ([286e8c1](https://github.com/bitstreamott/spec/commit/286e8c1789bf23f2efda61e95b4c7ac58f3b2ab3))
+- Pricing tool, what each client and distributor plan costs and should sell for ([54c19cf](https://github.com/bitstreamott/spec/commit/54c19cfc27588b559f03d03785eaa2ca03534b69))
+- Pricing asks how many active clients an app bundle covers and shows its cost per end client ([fa19712](https://github.com/bitstreamott/spec/commit/fa19712fa0ddb7c83bf0718c37fb143493beb0a2))
+- Distributor prices follow the peak of each account, at least 80% of the plan ([cd7bdf7](https://github.com/bitstreamott/spec/commit/cd7bdf71e030a5b77f52286932143aea5b022449))
+- Who uses a VOD login shows all that each user has in use, channels too ([240d13b](https://github.com/bitstreamott/spec/commit/240d13b216c0bc0e2c8ea7dfe0c538545a9b2e19))
+
+**Fixed**
+
+- Shorter list of who uses a VOD login ([83a52b5](https://github.com/bitstreamott/spec/commit/83a52b5e5e5e5c06988303d9f3641c41fa340cbe))
+
+### Docs
+
+**New**
+
+- How to get back in after losing the admin password ([61b8481](https://github.com/bitstreamott/docs/commit/61b848142b11b7832ef91b811d109bdc3c2b139e))
+
+
 ## v0.7.1 (2026-12-29)
 
 Changes since v0.7.0.
